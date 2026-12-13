@@ -1,0 +1,78 @@
+/* Quote & Invoice Manager styles (front-end + admin). */
+
+.qim-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 1em 0;
+}
+
+.qim-table th,
+.qim-table td {
+	border: 1px solid #dcdcde;
+	padding: 8px 10px;
+	text-align: left;
+}
+
+.qim-table thead th {
+	background: #f6f7f7;
+}
+
+.qim-total-row td {
+	background: #f0f6fc;
+	font-size: 1.05em;
+}
+
+.qim-badge {
+	display: inline-block;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	background: #f0f0f1;
+	color: #3c434a;
+}
+
+.qim-badge--draft    { background: #f0f0f1; color: #3c434a; }
+.qim-badge--sent     { background: #e5f1fb; color: #2271b1; }
+.qim-badge--approved { background: #d7f0db; color: #007a2d; }
+.qim-badge--declined { background: #facfd2; color: #8a1f11; }
+.qim-badge--expired  { background: #f0f0f1; color: #996800; }
+.qim-badge--invoiced { background: #e0d7f5; color: #5b2d8e; }
+.qim-badge--unpaid   { background: #fcf3da; color: #996800; }
+.qim-badge--paid     { background: #d7f0db; color: #007a2d; }
+.qim-badge--void     { background: #f0f0f1; color: #787c82; }
+
+.qim-btn {
+	display: inline-block;
+	padding: 8px 18px;
+	border-radius: 4px;
+	border: 1px solid #2271b1;
+	background: #2271b1;
+	color: #fff;
+	text-decoration: none;
+	cursor: pointer;
+	font-size: 14px;
+}
+
+.qim-btn:hover { background: #135e96; color: #fff; }
+
+.qim-btn--approve { background: #007a2d; border-color: #007a2d; }
+.qim-btn--approve:hover { background: #006c27; }
+.qim-btn--decline { background: #fff; color: #8a1f11; border-color: #d63638; }
+.qim-btn--decline:hover { background: #facfd2; color: #8a1f11; }
+.qim-btn--pay { background: #007a2d; border-color: #007a2d; font-size: 16px; padding: 12px 28px; }
+
+.qim-document { max-width: 760px; margin: 0 auto; }
+
+.qim-items .qim-col-qty,
+.qim-items .qim-col-price { width: 110px; }
+
+.qim-notes {
+	margin-top: 1.5em;
+	padding: 12px 16px;
+	background: #f6f7f7;
+	border-left: 4px solid #2271b1;
+}
+
+.qim-actions { margin-top: 1.5em; display: flex; gap: 10px; }

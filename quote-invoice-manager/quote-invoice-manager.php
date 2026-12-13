@@ -1,0 +1,99 @@
+<?php
+/**
+ * Plugin Name:       Quote & Invoice Manager
+ * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
+ * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
+ * Version:           0.1.0
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * Author:            chrism2015a
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       quote-invoice-manager
+ * Domain Path:       /languages
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'QIM_VERSION', '0.1.0' );
+define( 'QIM_FILE', __FILE__ );
+define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
+define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
+
+require_once QIM_PATH . 'includes/class-qim-install.php';
+require_once QIM_PATH . 'includes/class-qim-settings.php';
+require_once QIM_PATH . 'includes/class-qim-quote.php';
+require_once QIM_PATH . 'includes/class-qim-invoice.php';
+require_once QIM_PATH . 'includes/class-qim-woocommerce.php';
+require_once QIM_PATH . 'includes/class-qim-shortcodes.php';
+require_once QIM_PATH . 'admin/class-qim-admin.php';
+
+/**
+ * Main plugin instance accessor.
+ *
+ * @return QIM_Plugin
+ */
+function qim() {
+	return QIM_Plugin::instance();
+}
+
+/**
+ * Main plugin bootstrap class.
+ */
+final class QIM_Plugin {
+
+	/** @var QIM_Plugin|null */
+	private static $instance = null;
+
+	/** @var QIM_Settings */
+	public $settings;
+
+	/** @var QIM_Admin */
+	public $admin;
+
+	/** @var QIM_WooCommerce */
+	public $woocommerce;
+
+	/** @var QIM_Shortcodes */
+	public $shortcodes;
+
+	/**
+	 * @return QIM_Plugin
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	private function __construct() {
+		$this->settings    = new QIM_Settings();
+		$this->woocommerce = new QIM_WooCommerce();
+		$this->shortcodes  = new QIM_Shortcodes();
+		$this->admin       = new QIM_Admin( $this->settings );
+
+		register_activation_hook( QIM_FILE, array( 'QIM_Install', 'activate' ) );
+
+		add_action( 'init', array( $this, 'load_textdomain' ) );
+		add_action( 'init', array( $this, 'maybe_register_post_types' ), 5 );
+	}
+
+	public function load_textdomain() {
+		load_plugin_textdomain( 'quote-invoice-manager', false, dirname( plugin_basename( QIM_FILE ) ) . '/languages' );
+	}
+
+	/**
+	 * Register the Quote post type. The Invoice post type is registered by
+	 * QIM_WooCommerce only when WooCommerce is available.
+	 */
+	public function maybe_register_post_types() {
+		QIM_Quote::register_post_type();
+		if ( $this->woocommerce->is_active() ) {
+			QIM_Invoice::register_post_type();
+			add_action( 'init', array( $this->woocommerce, 'register_hooks' ), 20 );
+		}
+	}
+}
+
+qim();

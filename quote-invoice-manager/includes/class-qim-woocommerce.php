@@ -1,0 +1,182 @@
+<?php
+/**
+ * WooCommerce integration — payable invoices.
+ *
+ * @package QIM
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Bridges invoices to WooCommerce orders so clients can pay online.
+ */
+class QIM_WooCommerce {
+
+	/**
+	 * Whether WooCommerce is active.
+	 *
+	 * @return bool
+	 */
+	public function is_active() {
+		return class_exists( 'WooCommerce' );
+	}
+
+	/**
+	 * Hook registration (only called when Woo is active).
+	 */
+	public function register_hooks() {
+		add_action( 'woocommerce_order_status_completed', array( $this, 'maybe_mark_invoice_paid' ), 10, 1 );
+		add_action( 'woocommerce_order_status_processing', array( $this, 'maybe_mark_invoice_paid' ), 10, 1 );
+		add_filter( 'woocommerce_email_actions', array( $this, 'add_email_actions' ) );
+	}
+
+	/**
+	 * Create a payable WooCommerce order for an invoice.
+	 *
+	 * Each invoice line becomes an order line. A single hidden "Invoice total"
+	 * product carries the full amount so payment gateways charge the correct
+	 * total including tax/discount adjustments.
+	 *
+	 * @param int $invoice_id Invoice post ID.
+	 * @return int|WP_Error Order ID.
+	 */
+	public function create_order_for_invoice( $invoice_id ) {
+		if ( ! $this->is_active() ) {
+			return new WP_Error( 'qim_no_woo', __( 'WooCommerce is not active.', 'quote-invoice-manager' ) );
+		}
+
+		$invoice = get_post( $invoice_id );
+		if ( ! $invoice || QIM_Invoice::POST_TYPE !== $invoice->post_type ) {
+			return new WP_Error( 'qim_invalid_invoice', __( 'Invalid invoice.', 'quote-invoice-manager' ) );
+		}
+
+		$totals = QIM_Invoice::get_totals( $invoice_id );
+		$items  = get_post_meta( $invoice_id, '_qim_items', true );
+
+		$order = wc_create_order(
+			array(
+				'status'      => 'pending',
+				'created_via' => 'quote-invoice-manager',
+				'customer_id' => (int) get_post_meta( $invoice_id, '_qim_client_id', true ),
+				'customer_note' => sprintf(
+					/* translators: %s: invoice number */
+					__( 'Invoice %s', 'quote-invoice-manager' ),
+					get_post_meta( $invoice_id, '_qim_number', true )
+				),
+			)
+		);
+
+		if ( is_wp_error( $order ) ) {
+			return $order;
+		}
+
+		// Attach billing email/name when provided.
+		$email = get_post_meta( $invoice_id, '_qim_client_email', true );
+		$name  = get_post_meta( $invoice_id, '_qim_client_name', true );
+		if ( $email ) {
+			$order->set_billing_email( $email );
+			$order->set_email( $email );
+		}
+		if ( $name ) {
+			$order->set_billing_first_name( $name );
+		}
+
+		// One line per quote item for readability.
+		if ( is_array( $items ) ) {
+			foreach ( $items as $item ) {
+				$line_total = floatval( $item['qty'] ) * floatval( $item['price'] );
+				$product_id = $this->get_or_create_line_product( $item['description'] );
+				if ( ! is_wp_error( $product_id ) ) {
+					$order->add_product( wc_get_product( $product_id ), floatval( $item['qty'] ), array( 'subtotal' => $line_total, 'total' => $line_total ) );
+				}
+			}
+		}
+
+		// Reconciliation line: discount (negative) and tax, so the order
+		// total exactly matches the invoice total.
+		$discount = floatval( $totals['discount'] );
+		if ( $discount > 0 ) {
+			$discount_product = $this->get_or_create_line_product( __( 'Discount', 'quote-invoice-manager' ) );
+			if ( ! is_wp_error( $discount_product ) ) {
+				$order->add_product( wc_get_product( $discount_product ), 1, array( 'subtotal' => -$discount, 'total' => -$discount ) );
+			}
+		}
+
+		$tax = floatval( $totals['tax'] );
+		if ( $tax > 0 ) {
+			$tax_product = $this->get_or_create_line_product( __( 'Tax', 'quote-invoice-manager' ) );
+			if ( ! is_wp_error( $tax_product ) ) {
+				$order->add_product( wc_get_product( $tax_product ), 1, array( 'subtotal' => $tax, 'total' => $tax ) );
+			}
+		}
+
+		$order->calculate_totals();
+		$order->set_address( array( 'email' => $email ? $email : false ), 'billing' );
+		$order->save();
+
+		update_post_meta( $invoice_id, '_qim_order_id', $order->get_id() );
+		update_post_meta( $order->get_id(), '_qim_invoice_id', $invoice_id );
+
+		return $order->get_id();
+	}
+
+	/**
+	 * Get (or create) a simple catalogue product used as an order line.
+	 *
+	 * @param string $name Line description.
+	 * @return int|WP_Error Product ID.
+	 */
+	private function get_or_create_line_product( $name ) {
+		$name = $name ? $name : __( 'Item', 'quote-invoice-manager' );
+
+		$existing = get_posts(
+			array(
+				'post_type'      => 'product',
+				'posts_per_page' => 1,
+				'meta_key'       => '_qim_line_name',
+				'meta_value'     => $name,
+				'post_status'    => 'any',
+				'fields'         => 'ids',
+			)
+		);
+		if ( ! empty( $existing ) ) {
+			return (int) $existing[0];
+		}
+
+		$product = new WC_Product_Simple();
+		$product->set_name( $name );
+		$product->set_status( 'publish' );
+		$product->set_virtual( true );
+		$product->set_catalog_visibility( 'hidden' );
+		// Price is overridden per-order-line, but give it a neutral default.
+		$product->set_regular_price( 0 );
+		$product->update_meta_data( '_qim_line_name', $name );
+		$id = $product->save();
+
+		return $id ? $id : new WP_Error( 'qim_product_create', __( 'Could not create order line product.', 'quote-invoice-manager' ) );
+	}
+
+	/**
+	 * When a Woo order tied to an invoice is paid, flip the invoice status.
+	 *
+	 * @param int $order_id WC order ID.
+	 */
+	public function maybe_mark_invoice_paid( $order_id ) {
+		$invoice_id = (int) get_post_meta( $order_id, '_qim_invoice_id', true );
+		if ( $invoice_id ) {
+			QIM_Invoice::mark_paid( $invoice_id );
+		}
+	}
+
+	/**
+	 * Add our statuses to the Woo email action list so notifications can fire.
+	 *
+	 * @param array $actions Action slugs.
+	 * @return array
+	 */
+	public function add_email_actions( $actions ) {
+		$actions[] = 'qim_quote_approved';
+		$actions[] = 'qim_invoice_paid';
+		return $actions;
+	}
+}

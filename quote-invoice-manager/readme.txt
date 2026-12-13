@@ -1,0 +1,31 @@
+=== Quote & Invoice Manager ===
+Contributors: chrism2015a
+Tags: quotes, invoices, woocommerce, billing, pdf
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Create custom quotes, get them approved, and generate WooCommerce-payable invoices.
+
+== Description ==
+
+Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPress:
+
+* Build custom quotes with line items, discounts, tax, notes and auto-numbering.
+* Clients approve or decline quotes from the front end via shortcodes.
+* One click turns an approved quote into an invoice with a payable WooCommerce order — any Woo gateway works.
+* Invoices auto-mark as paid when the WooCommerce order is completed.
+
+== Installation ==
+
+1. Upload the `quote-invoice-manager` folder to `/wp-content/plugins/`.
+2. Activate through the Plugins screen.
+3. Configure under Quotes → Settings.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial release: quotes, approval workflow, invoice generation, WooCommerce payable orders, shortcodes, settings page.
