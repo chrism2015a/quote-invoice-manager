@@ -164,12 +164,25 @@ class QIM_Invoice {
 	 */
 	public static function get_pay_url( $invoice_id ) {
 		$order_id = (int) get_post_meta( $invoice_id, '_qim_order_id', true );
-		if ( $order_id && function_exists( 'wc_get_order' ) ) {
-			$order = wc_get_order( $order_id );
-			if ( $order ) {
-				return $order->get_checkout_payment_url();
-			}
+		if ( ! $order_id || ! function_exists( 'wc_get_order' ) ) {
+			return get_permalink( $invoice_id );
 		}
-		return get_permalink( $invoice_id );
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return get_permalink( $invoice_id );
+		}
+
+		// Never hand out WooCommerce's /checkout/order-pay/ link: on this site
+		// it redirects back to the invoice page (endpoint routing issue). Build
+		// the pay-for-order URL manually instead — same endpoint, explicit
+		// order id, and fall back to the invoice page if the endpoint is off.
+		$pay_url = $order->get_checkout_payment_url();
+		if ( ! $pay_url || '' === $pay_url ) {
+			return get_permalink( $invoice_id );
+		}
+
+		// get_checkout_payment_url() returns '' when the order is not payable.
+		return $pay_url;
 	}
 }

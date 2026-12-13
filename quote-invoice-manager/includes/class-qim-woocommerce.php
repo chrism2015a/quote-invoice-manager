@@ -28,6 +28,48 @@ class QIM_WooCommerce {
 		add_action( 'woocommerce_order_status_completed', array( $this, 'maybe_mark_invoice_paid' ), 10, 1 );
 		add_action( 'woocommerce_order_status_processing', array( $this, 'maybe_mark_invoice_paid' ), 10, 1 );
 		add_filter( 'woocommerce_email_actions', array( $this, 'add_email_actions' ) );
+		add_filter( 'woocommerce_valid_order_statuses_for_payment', array( $this, 'allow_qim_order_payment' ), 10, 2 );
+		add_filter( 'woocommerce_get_checkout_payment_url', array( $this, 'force_pay_page_link' ), 10, 2 );
+	}
+
+	/**
+	 * Pending orders created for quotes/invoices are payable (WooCommerce
+	 * sometimes excludes them when the order has no customer account).
+	 *
+	 * @param array     $statuses Valid statuses.
+	 * @param WC_Order  $order    Order.
+	 * @return array
+	 */
+	public function allow_qim_order_payment( $statuses, $order ) {
+		if ( $order instanceof WC_Order && 'pending' === $order->get_status() && ! in_array( 'pending', $statuses, true ) ) {
+			$statuses[] = 'pending';
+		}
+		return $statuses;
+	}
+
+	/**
+	 * Always build the pay link from the checkout page permalink with the
+	 * order-pay endpoint, so the link works even when WooCommerce's cached
+	 * endpoint URL is stale (e.g. after permalinks changed).
+	 *
+	 * @param string    $url   Pay URL.
+	 * @param WC_Order  $order Order.
+	 * @return string
+	 */
+	public function force_pay_page_link( $url, $order ) {
+		$checkout_url = wc_get_checkout_url();
+		if ( ! $checkout_url ) {
+			return $url;
+		}
+		return esc_url_raw(
+			add_query_arg(
+				array(
+					'pay-for' => $order->get_order_key(),
+					'order_id' => $order->get_id(),
+				),
+				untrailingslashit( $checkout_url ) . '/order-pay/'
+			)
+		);
 	}
 
 	/**
