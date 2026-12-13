@@ -229,13 +229,17 @@ class QIM_Shortcodes {
 			<?php
 			// Never fall back to the invoice permalink: a pay URL that redirects
 			// to the portal register form is worse than no button.
-			$pay_url = '';
-			if ( QIM_Invoice::has_payable_order( $invoice_id ) ) {
-				$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
-			} elseif ( qim()->woocommerce->is_active() ) {
-				$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
-				if ( ! is_wp_error( $created ) ) {
-					$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+			// Read-only for the common path: only create an order when the invoice
+			// is unpaid and has none yet, and never let a failure abort the page.
+			$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+			if ( '' === $pay_url && QIM_Invoice::STATUS_UNPAID === $status && qim()->woocommerce->is_active() ) {
+				try {
+					$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+					if ( ! is_wp_error( $created ) ) {
+						$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+					}
+				} catch ( Throwable $e ) { // phpcs:ignore
+					$pay_url = '';
 				}
 			}
 			?>

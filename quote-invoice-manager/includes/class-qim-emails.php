@@ -388,6 +388,21 @@ class QIM_Emails {
 		// false: only a real WooCommerce checkout URL may go out by email — never
 		// the invoice permalink, which the portal gates behind login/registration.
 		$pay_url  = QIM_Invoice::get_pay_url( $invoice_id, false );
+		// Emails are the primary way customers reach the Pay button: make sure a
+		// payable order exists (created lazily by get_pay_url when missing) and
+		// fall back to the invoice permalink only if order creation is impossible.
+		if ( '' === $pay_url && qim()->woocommerce->is_active() ) {
+			$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+			if ( ! is_wp_error( $created ) ) {
+				$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+			}
+		}
+		if ( '' === $pay_url ) {
+			$pay_url = QIM_Urls::document_url( $invoice_id );
+			if ( '' === $pay_url ) {
+				$pay_url = get_permalink( $invoice_id );
+			}
+		}
 		$due      = get_post_meta( $invoice_id, '_qim_due_date', true );
 
 		$subject = sprintf(

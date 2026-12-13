@@ -175,10 +175,16 @@ class QIM_Invoice {
 
 		// Repair invoices created before the order existed (e.g. when order
 		// creation fatalled on an older version) — lazily build the order now.
+		// Guarded against throwables: a fatal here used to truncate the
+		// document page mid-render (seen live on INV-0002).
 		if ( ! $order_id && qim()->woocommerce->is_active() ) {
-			$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
-			if ( ! is_wp_error( $created ) ) {
-				$order_id = (int) $created;
+			try {
+				$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+				if ( ! is_wp_error( $created ) ) {
+					$order_id = (int) $created;
+				}
+			} catch ( Throwable $e ) { // phpcs:ignore
+				$order_id = 0;
 			}
 		}
 

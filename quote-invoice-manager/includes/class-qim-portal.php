@@ -24,9 +24,12 @@ class QIM_Portal {
 		add_shortcode( 'qim_portal', array( $this, 'render_portal' ) );
 		// Form posts/links arrive on the portal page; handle them before the
 		// theme renders anything.
+		// Login/register must run before the email-link handler and document
+		// gating: a portal form POST carries redirect_to=<doc URL>, and the
+		// email-link handler's registration redirect would otherwise discard it.
+		add_action( 'template_redirect', array( $this, 'maybe_handle_login' ), 1 );
+		add_action( 'template_redirect', array( $this, 'maybe_handle_register' ), 2 );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_email_link' ), 3 );
-		add_action( 'template_redirect', array( $this, 'maybe_handle_login' ) );
-		add_action( 'template_redirect', array( $this, 'maybe_handle_register' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_logout' ) );
 		add_action( 'template_redirect', array( $this, 'gate_document_pages' ), 4 );
 		// Pretty URLs: /my-quotes/quotes/<uid>/ and /my-quotes/invoices/<uid>/.
@@ -249,7 +252,7 @@ class QIM_Portal {
 		$user = wp_authenticate( $login, $password );
 		if ( is_wp_error( $user ) ) {
 			$this->set_portal_error( $user->get_error_message() );
-			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'login', $redirect ) : $this->portal_url( 'login' ) );
+			$this->portal_redirect( $this->portal_url( 'login', array( 'redirect_to' => $redirect ) ) );
 		}
 
 		wp_set_current_user( $user->ID );
@@ -278,21 +281,21 @@ class QIM_Portal {
 
 		if ( ! is_email( $email ) ) {
 			$this->set_portal_error( __( 'Please enter a valid email address.', 'quote-invoice-manager' ) );
-			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'register', $redirect ) : $this->portal_url( 'register' ) );
+			$this->portal_redirect( $this->portal_url( 'register', array( 'redirect_to' => $redirect ) ) );
 		}
 		if ( get_user_by( 'email', $email ) ) {
 			$this->set_portal_error( __( 'An account with that email already exists. Please log in instead.', 'quote-invoice-manager' ) );
-			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'login', $redirect ) : $this->portal_url( 'login' ) );
+			$this->portal_redirect( $this->portal_url( 'login', array_filter( array( 'redirect_to' => $redirect ) ) ) );
 		}
 		if ( strlen( $password ) < 8 ) {
 			$this->set_portal_error( __( 'Please choose a password with at least 8 characters.', 'quote-invoice-manager' ) );
-			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'register', $redirect ) : $this->portal_url( 'register' ) );
+			$this->portal_redirect( $this->portal_url( 'register', array( 'redirect_to' => $redirect ) ) );
 		}
 
 		$user_id = wp_create_user( $login ? $login : wp_generate_password( 8, false ), $password, $email );
 		if ( is_wp_error( $user_id ) ) {
 			$this->set_portal_error( $user_id->get_error_message() );
-			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'register', $redirect ) : $this->portal_url( 'register' ) );
+			$this->portal_redirect( $this->portal_url( 'register', array( 'redirect_to' => $redirect ) ) );
 		}
 
 		if ( $name ) {
@@ -392,8 +395,9 @@ class QIM_Portal {
 	 * @param string $view View slug.
 	 * @return string
 	 */
-	private function portal_url( $view ) {
-		return add_query_arg( 'qim_view', $view, $this->portal_page_url() );
+	private function portal_url( $view, $args = array() ) {
+		$args = is_array( $args ) ? $args : array();
+		return add_query_arg( array_merge( array( 'qim_view' => $view ), array_filter( $args ) ), $this->portal_page_url() );
 	}
 
 	/**
@@ -422,6 +426,12 @@ class QIM_Portal {
 	 */
 	private function set_portal_error( $message ) {
 		set_transient( 'qim_portal_error_' . get_current_user_id(), $message, MINUTE_IN_SECONDS );
+		// Also keep a guest-keyed copy: the visitor may not be logged in when
+		// the error is rendered (failed login/registration), and render_notices()
+		// skips user 0.
+		if ( ! is_user_logged_in() ) {
+			set_transient( 'qim_portal_error_guest', $message, MINUTE_IN_SECONDS );
+		}
 	}
 
 	/**
@@ -430,6 +440,11 @@ class QIM_Portal {
 	private function render_notices() {
 		$user_id = get_current_user_id();
 		if ( ! $user_id ) {
+			$error = get_transient( 'qim_portal_error_guest' );
+			if ( $error ) {
+				delete_transient( 'qim_portal_error_guest' );
+				echo '<div class="qim-portal-notice qim-portal-notice--error" style="background:#fcf0f1;border:1px solid #b32d2e;color:#b32d2e;padding:10px 14px;margin:0 0 16px;border-radius:4px;">' . esc_html( $error ) . '</div>';
+			}
 			return;
 		}
 		$error = get_transient( 'qim_portal_error_' . $user_id );
@@ -587,7 +602,7 @@ class QIM_Portal {
 			</form>
 			<p style="margin-top:16px;">
 				<?php esc_html_e( 'No account yet?', 'quote-invoice-manager' ); ?>
-				<a href="<?php echo esc_url( add_query_arg( 'qim_view', 'register', $this->portal_page_url() ) ); ?>"><?php esc_html_e( 'Create one', 'quote-invoice-manager' ); ?></a>
+				<a href="<?php echo esc_url( add_query_arg( array_filter( array( 'qim_view' => 'register', 'redirect_to' => $redirect ) ), $this->portal_page_url() ) ); ?>"><?php esc_html_e( 'Create one', 'quote-invoice-manager' ); ?></a>
 			</p>
 		</div>
 		<?php
@@ -627,7 +642,7 @@ class QIM_Portal {
 			</form>
 			<p style="margin-top:16px;">
 				<?php esc_html_e( 'Already have an account?', 'quote-invoice-manager' ); ?>
-				<a href="<?php echo esc_url( $this->portal_page_url() ); ?>"><?php esc_html_e( 'Log in', 'quote-invoice-manager' ); ?></a>
+				<a href="<?php echo esc_url( add_query_arg( array_filter( array( 'qim_view' => 'login', 'redirect_to' => $redirect ) ), $this->portal_page_url() ) ); ?>"><?php esc_html_e( 'Log in', 'quote-invoice-manager' ); ?></a>
 			</p>
 		</div>
 		<?php

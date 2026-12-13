@@ -382,10 +382,14 @@ class QIM_Frontend {
 		// Never fall back to the invoice permalink here: when no live payment
 		// order exists the Pay button must not render at all.
 		$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
-		if ( '' === $pay_url && QIM_Invoice::STATUS_UNPAID === QIM_Invoice::get_status( $invoice_id ) && qim()->woocommerce->is_active() ) {
-			$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
-			if ( ! is_wp_error( $created ) ) {
-				$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+		if ( '' === $pay_url && QIM_Invoice::STATUS_UNPAID === $status && qim()->woocommerce->is_active() ) {
+			try {
+				$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+				if ( ! is_wp_error( $created ) ) {
+					$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+				}
+			} catch ( Throwable $e ) { // phpcs:ignore
+				$pay_url = '';
 			}
 		}
 		?>
