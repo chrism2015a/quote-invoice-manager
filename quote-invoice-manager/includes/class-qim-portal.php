@@ -113,7 +113,7 @@ class QIM_Portal {
 			$args['email'] = $email;
 		}
 		if ( $name ) {
-			$args['name'] = $name;
+			$args['qim_name'] = $name;
 		}
 		wp_safe_redirect( add_query_arg( $args, $this->portal_page_url() ) );
 		exit;
@@ -176,7 +176,7 @@ class QIM_Portal {
 			$args['email'] = $email;
 			$name          = get_post_meta( $queried->ID, '_qim_client_name', true );
 			if ( $name ) {
-				$args['name'] = $name;
+				$args['qim_name'] = $name;
 			}
 		}
 		wp_safe_redirect( add_query_arg( $args, $portal ) );
@@ -594,7 +594,7 @@ class QIM_Portal {
 	private function render_register_form() {
 		$redirect = $this->safe_return( $_GET['redirect_to'] ?? '' );
 		$email    = sanitize_email( (string) ( $_GET['email'] ?? '' ) );
-		$name     = sanitize_text_field( (string) ( $_GET['name'] ?? '' ) );
+		$name     = sanitize_text_field( (string) ( $_GET['qim_name'] ?? '' ) );
 		?>
 		<div class="qim-portal-auth" style="max-width:420px;margin:0 auto;padding:20px;">
 			<h1><?php esc_html_e( 'Create your account', 'quote-invoice-manager' ); ?></h1>

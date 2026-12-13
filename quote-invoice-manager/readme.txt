@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.3
+Stable tag: 0.7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.4 =
+* Fix: registration redirect sent the client name as ?name=, a reserved WordPress query var — WP matched it as a post slug and returned 404 for logged-out visitors clicking emailed quote/invoice links. The name is now sent as ?qim_name= (registration form prefills as before).
 
 = 0.7.3 =
 * Fix: fatal "Call to undefined method WP::get()" in QIM_Urls::redirect_legacy() — read the resolved pagename from query vars instead of the nonexistent WP::get() method (introduced in 0.7.1).
