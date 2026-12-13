@@ -3,7 +3,7 @@
  * Plugin Name:       Quote & Invoice Manager
  * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
  * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
- * Version:           0.4.1
+ * Version:           0.4.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            chrism2015a
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'QIM_VERSION', '0.4.1' );
+define( 'QIM_VERSION', '0.4.2' );
 define( 'QIM_FILE', __FILE__ );
 define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
@@ -108,13 +108,16 @@ final class QIM_Plugin {
 	}
 
 	/**
-	 * Register the Quote post type. The Invoice post type is registered by
-	 * QIM_WooCommerce only when WooCommerce is available.
+	 * Register the Quote and Invoice post types. WooCommerce hooks are only
+	 * added when WooCommerce is active, but the CPTs always exist so the
+	 * quote workflow never breaks.
 	 */
 	public function maybe_register_post_types() {
 		QIM_Quote::register_post_type();
+		// Always register the invoice CPT: quotes must be approvable (and
+		// invoices creatable) even if WooCommerce is temporarily inactive.
+		QIM_Invoice::register_post_type();
 		if ( $this->woocommerce->is_active() ) {
-			QIM_Invoice::register_post_type();
 			add_action( 'init', array( $this->woocommerce, 'register_hooks' ), 20 );
 		}
 	}

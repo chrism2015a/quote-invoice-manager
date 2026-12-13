@@ -84,7 +84,6 @@ class QIM_WooCommerce {
 		$this->populate_order_items( $order, $invoice_id, $items, $totals );
 
 		$order->calculate_totals();
-		$order->set_address( array( 'email' => $email ? $email : false ), 'billing' );
 		$order->save();
 
 		update_post_meta( $invoice_id, '_qim_order_id', $order->get_id() );
@@ -107,12 +106,16 @@ class QIM_WooCommerce {
 		// their real product; custom items use a generated placeholder.
 		if ( is_array( $items ) ) {
 			foreach ( $items as $item ) {
-				$line_total = floatval( $item['qty'] ) * floatval( $item['price'] );
+				$item    = is_array( $item ) ? $item : array();
+				$qty     = isset( $item['qty'] ) ? (float) $item['qty'] : 1;
+				$price   = isset( $item['price'] ) ? (float) $item['price'] : 0;
+				$desc    = isset( $item['description'] ) ? (string) $item['description'] : '';
+				$line_total = $qty * $price;
 				$product_id = ! empty( $item['product_id'] )
 					? absint( $item['product_id'] )
-					: $this->get_or_create_line_product( $item['description'] );
+					: $this->get_or_create_line_product( $desc );
 				if ( ! is_wp_error( $product_id ) && wc_get_product( $product_id ) ) {
-					$order->add_product( wc_get_product( $product_id ), floatval( $item['qty'] ), array( 'subtotal' => $line_total, 'total' => $line_total ) );
+					$order->add_product( wc_get_product( $product_id ), $qty, array( 'subtotal' => $line_total, 'total' => $line_total ) );
 				}
 			}
 		}

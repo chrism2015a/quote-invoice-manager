@@ -500,7 +500,12 @@ class QIM_Admin {
 			return;
 		}
 
-		$sent = qim()->emails->send_quote_email( $quote_id );
+		try {
+			$sent = qim()->emails->send_quote_email( $quote_id );
+		} catch ( Throwable $e ) {
+			QIM_Emails::record_error( 'Quote email failed: ' . $e->getMessage() );
+			$sent = false;
+		}
 		set_transient( 'qim_admin_notice_' . get_current_user_id(), $sent ? 'sent' : 'failed', 30 );
 	}
 
@@ -696,7 +701,12 @@ class QIM_Admin {
 		}
 
 		// Email the customer the new invoice with its WooCommerce pay link.
-		qim()->emails->send_invoice_email( $result );
+		// Wrapped so a mail failure can never break the admin redirect.
+		try {
+			qim()->emails->send_invoice_email( $result );
+		} catch ( Throwable $e ) {
+			QIM_Emails::record_error( 'Invoice email failed: ' . $e->getMessage() );
+		}
 
 		wp_safe_redirect( admin_url( 'post.php?post=' . $result . '&action=edit' ) );
 		exit;

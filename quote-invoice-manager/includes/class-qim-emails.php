@@ -18,6 +18,31 @@ class QIM_Emails {
 
 		// Quote approved (via page or email link) → generate invoice + email it.
 		add_action( 'qim_quote_approved', array( $this, 'on_quote_approved' ), 10, 1 );
+
+		// Surface fatal errors from our own code paths in wp-admin instead of
+		// the generic "critical error" screen, so the cause is visible.
+		add_action( 'admin_notices', array( $this, 'debug_notice' ) );
+	}
+
+	/**
+	 * Show the last recorded QIM error (if any) as an admin notice.
+	 */
+	public function debug_notice() {
+		$error = get_transient( 'qim_last_error' );
+		if ( ! $error ) {
+			return;
+		}
+		delete_transient( 'qim_last_error' );
+		echo '<div class="notice notice-error"><p><strong>Quote &amp; Invoice Manager:</strong> ' . esc_html( $error ) . '</p></div>';
+	}
+
+	/**
+	 * Record an error description for the admin debug notice.
+	 *
+	 * @param string $message What went wrong.
+	 */
+	public static function record_error( $message ) {
+		set_transient( 'qim_last_error', $message, 5 * MINUTE_IN_SECONDS );
 	}
 
 	/**
@@ -199,8 +224,29 @@ class QIM_Emails {
 			return;
 		}
 
+		// The invoice CPT is only registered when WooCommerce is active; if it
+		// is missing the post type simply doesn't exist and creation fails.
+		if ( ! post_type_exists( QIM_Invoice::POST_TYPE ) ) {
+			self::record_error(
+				sprintf(
+					/* translators: %s: quote number */
+					__( 'Could not create an invoice for quote %s — the Invoice post type is not registered. Is WooCommerce active?', 'quote-invoice-manager' ),
+					get_post_meta( $quote_id, '_qim_number', true )
+				)
+			);
+			return;
+		}
+
 		$invoice_id = QIM_Invoice::create_from_quote( $quote_id );
 		if ( is_wp_error( $invoice_id ) ) {
+			self::record_error(
+				sprintf(
+					/* translators: 1: error code, 2: error message */
+					__( 'Invoice creation failed: %1$s — %2$s', 'quote-invoice-manager' ),
+					$invoice_id->get_error_code(),
+					$invoice_id->get_error_message()
+				)
+			);
 			return;
 		}
 
@@ -274,7 +320,7 @@ class QIM_Emails {
 	}
 
 	/**
-	 * Low-level mailer.
+	 * Low-level mailer. Records the outcome so failures are visible in wp-admin.
 	 *
 	 * @param string $to      Recipient email.
 	 * @param string $subject Subject line.
@@ -287,6 +333,18 @@ class QIM_Emails {
 			'Reply-To: ' . sanitize_email( qim()->settings->get( 'business_email', get_option( 'admin_email' ) ) ),
 		);
 
-		return wp_mail( $to, $subject, $html, $headers );
+		$sent = wp_mail( $to, $subject, $html, $headers );
+
+		if ( ! $sent ) {
+			self::record_error(
+				sprintf(
+					/* translators: %s: recipient address */
+					__( 'Email to %s was not sent. Check the site mail/SMTP setup (WP Mail SMTP plugin or define SMTP in wp-config).', 'quote-invoice-manager' ),
+					$to
+				)
+			);
+		}
+
+		return $sent;
 	}
 }
