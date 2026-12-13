@@ -16,6 +16,10 @@ class QIM_Emails {
 		// Quote published → email customer with secure approve/decline link.
 		add_action( 'transition_post_status', array( $this, 'maybe_send_on_publish' ), 10, 3 );
 
+		// Safety net: quote saved with a client email (draft/publish/etc.) →
+		// email once per revision, even if the publish transition was missed.
+		add_action( 'save_post_qim_quote', array( $this, 'maybe_send_on_save' ), 20, 2 );
+
 		// Quote approved (via page or email link) → generate invoice + email it.
 		add_action( 'qim_quote_approved', array( $this, 'on_quote_approved' ), 10, 1 );
 
@@ -34,6 +38,31 @@ class QIM_Emails {
 		}
 		delete_transient( 'qim_last_error' );
 		echo '<div class="notice notice-error"><p><strong>Quote &amp; Invoice Manager:</strong> ' . esc_html( $error ) . '</p></div>';
+	}
+
+	/**
+	 * Show the recent email send log on the plugin settings screen.
+	 */
+	public function render_email_log() {
+		$log = get_option( 'qim_email_log', array() );
+		if ( empty( $log ) || ! is_array( $log ) ) {
+			echo '<p><em>' . esc_html__( 'No emails have been attempted yet.', 'quote-invoice-manager' ) . '</em></p>';
+			return;
+		}
+		echo '<table class="widefat striped" style="max-width:700px;">';
+		echo '<thead><tr><th>' . esc_html__( 'When', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'To', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'Subject', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'Result', 'quote-invoice-manager' ) . '</th></tr></thead><tbody>';
+		foreach ( $log as $row ) {
+			echo '<tr>';
+			echo '<td>' . esc_html( $row['time'] ?? '' ) . '</td>';
+			echo '<td>' . esc_html( $row['to'] ?? '' ) . '</td>';
+			echo '<td>' . esc_html( $row['subj'] ?? '' ) . '</td>';
+			echo '<td>' . ( ! empty( $row['sent'] )
+				? '<span style="color:green;">' . esc_html__( 'handed to wp_mail', 'quote-invoice-manager' ) . '</span>'
+				: '<span style="color:#b32d2e;font-weight:bold;">' . esc_html__( 'FAILED', 'quote-invoice-manager' ) . '</span>' ) . '</td>';
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+		echo '<p class="description">' . esc_html__( '"handed to wp_mail" means WordPress accepted the message for delivery — if it still never arrives, the problem is your hosting mail/SMTP setup (install WP Mail SMTP with real credentials).', 'quote-invoice-manager' ) . '</p>';
 	}
 
 	/**
@@ -68,6 +97,50 @@ class QIM_Emails {
 		}
 
 		$this->send_quote_email( $post->ID );
+	}
+
+	/**
+	 * Safety net: whenever a quote is saved (including the auto-draft created
+	 * by the block editor), email the client if we have an address, the toggle
+	 * is on, and we haven't emailed this version yet. Catches quotes that were
+	 * never "published" through the normal flow.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 */
+	public function maybe_send_on_save( $post_id, $post ) {
+		if ( QIM_Quote::POST_TYPE !== $post->post_type ) {
+			return;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		if ( ! in_array( $post->post_status, array( 'publish', 'draft', 'pending', 'private' ), true ) ) {
+			return;
+		}
+
+		$email = get_post_meta( $post_id, '_qim_client_email', true );
+		if ( ! is_email( $email ) ) {
+			return;
+		}
+
+		$flags = (array) qim()->settings->get( 'emails', array() );
+		if ( empty( $flags['quote_created'] ) ) {
+			return;
+		}
+
+		// Only once per modified revision, so editing items doesn't spam.
+		$emailed_for = get_post_meta( $post_id, '_qim_emailed_rev', true );
+		if ( $emailed_for === (string) $post->post_modified_gmt ) {
+			return;
+		}
+
+		if ( $this->send_quote_email( $post_id ) ) {
+			update_post_meta( $post_id, '_qim_emailed_rev', $post->post_modified_gmt );
+		}
 	}
 
 	/**
@@ -334,6 +407,22 @@ class QIM_Emails {
 		);
 
 		$sent = wp_mail( $to, $subject, $html, $headers );
+
+		// Persistent log so mail behaviour can be diagnosed without admin notices.
+		$log = get_option( 'qim_email_log', array() );
+		if ( ! is_array( $log ) ) {
+			$log = array();
+		}
+		array_unshift(
+			$log,
+			array(
+				'time'  => current_time( 'mysql' ),
+				'to'    => $to,
+				'subj'  => $subject,
+				'sent'  => (bool) $sent,
+			)
+		);
+		update_option( 'qim_email_log', array_slice( $log, 0, 20 ) );
 
 		if ( ! $sent ) {
 			self::record_error(

@@ -950,6 +950,9 @@ class QIM_Admin {
 				</table>
 				<?php submit_button(); ?>
 			</form>
+
+			<h2><?php esc_html_e( 'Email Log', 'quote-invoice-manager' ); ?></h2>
+			<?php qim()->emails->render_email_log(); ?>
 		</div>
 		<?php
 	}
