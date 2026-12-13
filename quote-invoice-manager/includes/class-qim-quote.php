@@ -44,7 +44,7 @@ class QIM_Quote {
 				'supports'     => array( 'title', 'author' ),
 				'show_in_rest' => false,
 				'has_archive'  => true,
-				'rewrite'      => array( 'slug' => qim()->settings->get( 'quote_slug', 'quotes' ) ),
+				'rewrite'      => array( 'slug' => 'quotes' ),
 			)
 		);
 
