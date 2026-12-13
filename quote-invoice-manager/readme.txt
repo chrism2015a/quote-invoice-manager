@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.2
+Stable tag: 0.7.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.3 =
+* Fix: fatal "Call to undefined method WP::get()" in QIM_Urls::redirect_legacy() — read the resolved pagename from query vars instead of the nonexistent WP::get() method (introduced in 0.7.1).
 
 = 0.7.2 =
 * Fix: quote and invoice rewrite slugs no longer read from settings at registration time (settings may not be loaded yet) — fixed defaults "quotes" and "invoices" are used, matching the portal routing.

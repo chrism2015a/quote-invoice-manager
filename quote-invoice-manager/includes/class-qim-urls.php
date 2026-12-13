@@ -187,7 +187,7 @@ class QIM_Urls {
 		// page (WordPress falls back to it for unmatched URLs). Without this
 		// check, a registered page literally named "quotes" or "invoices"
 		// would be hijacked.
-		$resolved = $wp->get( 'pagename' );
+		$resolved = isset( $wp->query_vars['pagename'] ) ? $wp->query_vars['pagename'] : '';
 		if ( $resolved ) {
 			$resolved_post = get_page_by_path( $resolved, OBJECT );
 			if ( ! $resolved_post instanceof WP_Post || (int) $resolved_post->ID !== (int) get_option( 'qim_portal_page_id' ) ) {
