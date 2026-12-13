@@ -23,7 +23,7 @@ A lightweight WordPress plugin (SproutInvoice-style workflow) that lets you:
 ### Creating a quote
 
 - Go to **Quotes → Add New Quote**.
-- Fill in the client, add line items (description, qty, unit price), optional discount, tax rate and notes.
+- Fill in the client, add line items — either **custom items** (description, qty, unit price) or **from the WooCommerce catalogue** via the "Add from Catalogue" search picker — plus optional discount, tax rate and notes.
 - The quote number is assigned automatically on first save.
 
 ### Approval workflow
@@ -37,8 +37,12 @@ Set the status in the **Workflow** box on the quote editor, or let the client ap
 When a quote is **Approved**, click **Generate Invoice** (quote editor sidebar or the Quotes list). This:
 
 - Creates an invoice post with its own number and due date.
-- Creates a WooCommerce order whose total exactly matches the invoice (line items + discount/tax reconciliation lines).
+- Creates a WooCommerce order whose total exactly matches the invoice (line items + discount/tax reconciliation lines). Catalogue items use their real product; custom items use a generated placeholder product.
 - Marks the quote as **Invoiced**.
+
+### Editing invoices
+
+Open any invoice under **Invoices** to edit its line items (catalogue or custom), discount, client details and status (Unpaid / Paid / Void). Saving recalculates the totals and **resyncs the WooCommerce order** — except for orders that are already paid or completed, which are never modified.
 
 ### Front-end shortcodes
 

@@ -159,6 +159,7 @@ class QIM_Quote {
 				'description' => sanitize_text_field( $item['description'] ?? '' ),
 				'qty'         => floatval( $item['qty'] ?? 1 ),
 				'price'       => floatval( $item['price'] ?? 0 ),
+				'product_id'  => absint( $item['product_id'] ?? 0 ),
 			);
 		}
 		update_post_meta( $post_id, '_qim_items', $clean );

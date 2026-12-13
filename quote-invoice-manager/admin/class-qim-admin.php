@@ -26,6 +26,8 @@ class QIM_Admin {
 		add_action( 'add_meta_boxes', array( $this, 'meta_boxes' ) );
 		add_action( 'save_post_qim_quote', array( $this, 'save_quote_meta' ), 10, 2 );
 		add_action( 'save_post_qim_quote', array( $this, 'assign_number_on_create' ), 10, 2 );
+		add_action( 'save_post_qim_invoice', array( $this, 'save_invoice_meta' ), 10, 2 );
+		add_action( 'admin_post_qim_catalogue_search', array( $this, 'ajax_catalogue_search' ) );
 
 		add_filter( 'manage_qim_quote_posts_columns', array( $this, 'quote_columns' ) );
 		add_action( 'manage_qim_quote_posts_custom_column', array( $this, 'quote_column_content' ), 10, 2 );
@@ -89,9 +91,17 @@ class QIM_Admin {
 			'qim-admin',
 			'qimAdmin',
 			array(
-				'addItem'        => __( 'Add Item', 'quote-invoice-manager' ),
-				'confirmInvoice' => __( 'Generate an invoice from this approved quote?', 'quote-invoice-manager' ),
-				'invoiceNonce'   => wp_create_nonce( 'qim_generate_invoice' ),
+				'addItem'           => __( 'Add Item', 'quote-invoice-manager' ),
+				'confirmInvoice'    => __( 'Generate an invoice from this approved quote?', 'quote-invoice-manager' ),
+				'invoiceNonce'      => wp_create_nonce( 'qim_generate_invoice' ),
+				'ajaxUrl'           => admin_url( 'admin-post.php' ),
+				'sourceCatalogue'   => __( 'Catalogue', 'quote-invoice-manager' ),
+				'sourceCustom'      => __( 'Custom', 'quote-invoice-manager' ),
+				'modalTitle'        => __( 'Add from Catalogue', 'quote-invoice-manager' ),
+				'searchPlaceholder' => __( 'Search products…', 'quote-invoice-manager' ),
+				'searching'         => __( 'Searching…', 'quote-invoice-manager' ),
+				'noResults'         => __( 'No products found.', 'quote-invoice-manager' ),
+				'searchError'       => __( 'Search failed. Please try again.', 'quote-invoice-manager' ),
 			)
 		);
 	}
@@ -103,6 +113,9 @@ class QIM_Admin {
 	public function meta_boxes() {
 		add_meta_box( 'qim_quote_details', __( 'Quote Details', 'quote-invoice-manager' ), array( $this, 'render_quote_metabox' ), 'qim_quote', 'normal', 'high' );
 		add_meta_box( 'qim_quote_actions', __( 'Workflow', 'quote-invoice-manager' ), array( $this, 'render_workflow_metabox' ), 'qim_quote', 'side' );
+
+		add_meta_box( 'qim_invoice_items', __( 'Invoice Items', 'quote-invoice-manager' ), array( $this, 'render_invoice_metabox' ), 'qim_invoice', 'normal', 'high' );
+		add_meta_box( 'qim_invoice_actions', __( 'Invoice', 'quote-invoice-manager' ), array( $this, 'render_invoice_side_metabox' ), 'qim_invoice', 'side' );
 	}
 
 	public function render_quote_metabox( $post ) {
@@ -144,32 +157,13 @@ class QIM_Admin {
 			<tr>
 				<th><?php esc_html_e( 'Line Items', 'quote-invoice-manager' ); ?></th>
 				<td>
-					<table class="widefat qim-items" data-price="<?php echo esc_attr( $this->settings->get( 'currency' ) ); ?>">
-						<thead>
-							<tr>
-								<th><?php esc_html_e( 'Description', 'quote-invoice-manager' ); ?></th>
-								<th class="qim-col-qty"><?php esc_html_e( 'Qty', 'quote-invoice-manager' ); ?></th>
-								<th class="qim-col-price"><?php esc_html_e( 'Unit Price', 'quote-invoice-manager' ); ?></th>
-								<th></th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php
-							if ( empty( $items ) ) {
-								$items = array( array( 'description' => '', 'qty' => 1, 'price' => 0 ) );
-							}
-							foreach ( $items as $item ) :
-								?>
-								<tr>
-									<td><input type="text" name="qim_item_desc[]" value="<?php echo esc_attr( $item['description'] ); ?>" class="widefat" /></td>
-									<td><input type="number" step="any" min="0" name="qim_item_qty[]" value="<?php echo esc_attr( $item['qty'] ); ?>" class="small-text" /></td>
-									<td><input type="number" step="any" min="0" name="qim_item_price[]" value="<?php echo esc_attr( $item['price'] ); ?>" class="small-text" /></td>
-									<td><button type="button" class="button qim-remove-item">&times;</button></td>
-								</tr>
-							<?php endforeach; ?>
-						</tbody>
-					</table>
-					<p><button type="button" class="button" id="qim-add-item"><?php esc_html_e( 'Add Item', 'quote-invoice-manager' ); ?></button></p>
+					<?php $this->render_items_table( $items, 'qim' ); ?>
+					<p>
+						<button type="button" class="button" id="qim-add-item"><?php esc_html_e( 'Add Custom Item', 'quote-invoice-manager' ); ?></button>
+						<?php if ( qim()->woocommerce->is_active() ) : ?>
+							<button type="button" class="button qim-open-catalogue" data-target="qim"><?php esc_html_e( 'Add from Catalogue', 'quote-invoice-manager' ); ?></button>
+						<?php endif; ?>
+					</p>
 				</td>
 			</tr>
 			<tr>
@@ -189,6 +183,144 @@ class QIM_Admin {
 				<td><textarea name="qim_notes" id="qim_notes" rows="4" class="large-text"><?php echo esc_textarea( $notes ); ?></textarea></td>
 			</tr>
 		</table>
+		<?php
+	}
+
+	/**
+	 * Render a reusable items table (used by both quotes and invoices).
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param array  $items   Line items.
+	 * @param string $prefix  Field name prefix ('qim' or 'qim_inv').
+	 */
+	private function render_items_table( array $items, $prefix = 'qim' ) {
+		if ( empty( $items ) ) {
+			$items = array( array( 'description' => '', 'qty' => 1, 'price' => 0, 'product_id' => 0 ) );
+		}
+		?>
+		<table class="widefat qim-items" data-prefix="<?php echo esc_attr( $prefix ); ?>" data-price="<?php echo esc_attr( $this->settings->get( 'currency' ) ); ?>">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Item', 'quote-invoice-manager' ); ?></th>
+					<th class="qim-col-qty"><?php esc_html_e( 'Qty', 'quote-invoice-manager' ); ?></th>
+					<th class="qim-col-price"><?php esc_html_e( 'Unit Price', 'quote-invoice-manager' ); ?></th>
+					<th class="qim-col-source"><?php esc_html_e( 'Source', 'quote-invoice-manager' ); ?></th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $items as $item ) : ?>
+					<?php
+					$product_id = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
+					$source     = $product_id ? __( 'Catalogue', 'quote-invoice-manager' ) : __( 'Custom', 'quote-invoice-manager' );
+					?>
+					<tr>
+						<td><input type="text" name="<?php echo esc_attr( $prefix ); ?>_item_desc[]" value="<?php echo esc_attr( $item['description'] ); ?>" class="widefat" /></td>
+						<td><input type="number" step="any" min="0" name="<?php echo esc_attr( $prefix ); ?>_item_qty[]" value="<?php echo esc_attr( $item['qty'] ); ?>" class="small-text" /></td>
+						<td><input type="number" step="any" min="0" name="<?php echo esc_attr( $prefix ); ?>_item_price[]" value="<?php echo esc_attr( $item['price'] ); ?>" class="small-text" /></td>
+						<td>
+							<input type="hidden" name="<?php echo esc_attr( $prefix ); ?>_item_product[]" value="<?php echo esc_attr( $product_id ); ?>" class="qim-product-id" />
+							<span class="qim-source-label"><?php echo esc_html( $source ); ?></span>
+						</td>
+						<td><button type="button" class="button qim-remove-item">&times;</button></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Invoice editor: items + totals box.
+	 *
+	 * @param WP_Post $post Post object.
+	 */
+	public function render_invoice_metabox( $post ) {
+		wp_nonce_field( 'qim_invoice_save', 'qim_invoice_nonce' );
+
+		$items      = get_post_meta( $post->ID, '_qim_items', true );
+		$items      = is_array( $items ) ? $items : array();
+		$totals     = QIM_Invoice::get_totals( $post->ID );
+		$client_id  = get_post_meta( $post->ID, '_qim_client_id', true );
+		$client_name = get_post_meta( $post->ID, '_qim_client_name', true );
+		$client_mail = get_post_meta( $post->ID, '_qim_client_email', true );
+		$discount   = $totals['discount'];
+		$quote_id   = (int) get_post_meta( $post->ID, '_qim_quote_id', true );
+		?>
+		<table class="form-table qim-fields">
+			<tr>
+				<th><label for="qim_inv_client_name"><?php esc_html_e( 'Client Name', 'quote-invoice-manager' ); ?></label></th>
+				<td><input type="text" name="qim_inv_client_name" id="qim_inv_client_name" value="<?php echo esc_attr( $client_name ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><label for="qim_inv_client_email"><?php esc_html_e( 'Client Email', 'quote-invoice-manager' ); ?></label></th>
+				<td><input type="email" name="qim_inv_client_email" id="qim_inv_client_email" value="<?php echo esc_attr( $client_mail ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><?php esc_html_e( 'Line Items', 'quote-invoice-manager' ); ?></th>
+				<td>
+					<?php $this->render_items_table( $items, 'qim_inv' ); ?>
+					<p>
+						<button type="button" class="button" id="qim-inv-add-item"><?php esc_html_e( 'Add Custom Item', 'quote-invoice-manager' ); ?></button>
+						<?php if ( qim()->woocommerce->is_active() ) : ?>
+							<button type="button" class="button qim-open-catalogue" data-target="qim_inv"><?php esc_html_e( 'Add from Catalogue', 'quote-invoice-manager' ); ?></button>
+						<?php endif; ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th><label for="qim_inv_discount"><?php esc_html_e( 'Discount', 'quote-invoice-manager' ); ?></label></th>
+				<td><input type="number" step="any" min="0" name="qim_inv_discount" id="qim_inv_discount" value="<?php echo esc_attr( $discount ); ?>" class="small-text" />
+					<p class="description"><?php esc_html_e( 'Changing items or discount recalculates the totals and updates the WooCommerce order on save.', 'quote-invoice-manager' ); ?></p></td>
+			</tr>
+			<tr>
+				<th><?php esc_html_e( 'Current Totals', 'quote-invoice-manager' ); ?></th>
+				<td>
+					<?php echo esc_html( price( $totals['subtotal'] ) ); ?> + <?php echo esc_html( price( $totals['tax'] ) ); ?>
+					<?php if ( $totals['discount'] > 0 ) : ?>
+						- <?php echo esc_html( price( $totals['discount'] ) ); ?>
+					<?php endif; ?>
+					= <strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Invoice editor: side box with status/pay link.
+	 *
+	 * @param WP_Post $post Post object.
+	 */
+	public function render_invoice_side_metabox( $post ) {
+		$status   = QIM_Invoice::get_status( $post->ID );
+		$order_id = (int) get_post_meta( $post->ID, '_qim_order_id', true );
+		$quote_id = (int) get_post_meta( $post->ID, '_qim_quote_id', true );
+		?>
+		<p>
+			<label for="qim_inv_status"><strong><?php esc_html_e( 'Status', 'quote-invoice-manager' ); ?></strong></label><br/>
+			<select name="qim_inv_status" id="qim_inv_status" style="width:100%;">
+				<?php foreach ( array( 'unpaid' => __( 'Unpaid', 'quote-invoice-manager' ), 'paid' => __( 'Paid', 'quote-invoice-manager' ), 'void' => __( 'Void', 'quote-invoice-manager' ) ) as $slug => $label ) : ?>
+					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $status, $slug ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+		<p>
+			<span class="qim-badge qim-badge--<?php echo esc_attr( $status ); ?>"><?php echo esc_html( ucfirst( $status ) ); ?></span>
+		</p>
+		<?php if ( $order_id ) : ?>
+			<p>
+				<?php esc_html_e( 'WooCommerce order:', 'quote-invoice-manager' ); ?>
+				<a href="<?php echo esc_url( get_edit_post_link( $order_id ) ); ?>">#<?php echo esc_html( $order_id ); ?></a><br/>
+				<a href="<?php echo esc_url( QIM_Invoice::get_pay_url( $post->ID ) ); ?>" target="_blank"><?php esc_html_e( 'Payment link', 'quote-invoice-manager' ); ?></a>
+			</p>
+		<?php endif; ?>
+		<?php if ( $quote_id ) : ?>
+			<p>
+				<?php esc_html_e( 'From quote:', 'quote-invoice-manager' ); ?>
+				<a href="<?php echo esc_url( get_edit_post_link( $quote_id ) ); ?>"><?php echo esc_html( get_the_title( $quote_id ) ); ?></a>
+			</p>
+		<?php endif; ?>
 		<?php
 	}
 
@@ -235,21 +367,7 @@ class QIM_Admin {
 			return;
 		}
 
-		$descs  = isset( $_POST['qim_item_desc'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['qim_item_desc'] ) ) : array();
-		$qtys   = isset( $_POST['qim_item_qty'] ) ? array_map( 'floatval', wp_unslash( $_POST['qim_item_qty'] ) ) : array();
-		$prices = isset( $_POST['qim_item_price'] ) ? array_map( 'floatval', wp_unslash( $_POST['qim_item_price'] ) ) : array();
-
-		$items = array();
-		foreach ( $descs as $i => $desc ) {
-			if ( '' === trim( $desc ) ) {
-				continue;
-			}
-			$items[] = array(
-				'description' => $desc,
-				'qty'         => $qtys[ $i ] ?? 1,
-				'price'       => $prices[ $i ] ?? 0,
-			);
-		}
+		$items = $this->collect_posted_items( 'qim' );
 		QIM_Quote::save_items( $post_id, $items );
 
 		update_post_meta( $post_id, '_qim_client_name', sanitize_text_field( $_POST['qim_client_name'] ?? '' ) );
@@ -265,6 +383,131 @@ class QIM_Admin {
 			if ( array_key_exists( $new_status, QIM_Quote::statuses() ) ) {
 				QIM_Quote::set_status( $post_id, $new_status );
 			}
+		}
+	}
+
+	/**
+	 * Collect and sanitise posted line items for a given field prefix.
+	 *
+	 * @param string $prefix Field prefix ('qim' or 'qim_inv').
+	 * @return array List of items with description, qty, price, product_id.
+	 */
+	private function collect_posted_items( $prefix ) {
+		$descs    = isset( $_POST[ $prefix . '_item_desc' ] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST[ $prefix . '_item_desc' ] ) ) : array();
+		$qtys     = isset( $_POST[ $prefix . '_item_qty' ] ) ? array_map( 'floatval', wp_unslash( $_POST[ $prefix . '_item_qty' ] ) ) : array();
+		$prices   = isset( $_POST[ $prefix . '_item_price' ] ) ? array_map( 'floatval', wp_unslash( $_POST[ $prefix . '_item_price' ] ) ) : array();
+		$products = isset( $_POST[ $prefix . '_item_product' ] ) ? array_map( 'absint', wp_unslash( $_POST[ $prefix . '_item_product' ] ) ) : array();
+
+		$items = array();
+		foreach ( $descs as $i => $desc ) {
+			if ( '' === trim( $desc ) ) {
+				continue;
+			}
+			$items[] = array(
+				'description' => $desc,
+				'qty'         => $qtys[ $i ] ?? 1,
+				'price'       => $prices[ $i ] ?? 0,
+				'product_id'  => $products[ $i ] ?? 0,
+			);
+		}
+		return $items;
+	}
+
+	/**
+	 * AJAX-style catalogue product search (admin_post endpoint).
+	 */
+	public function ajax_catalogue_search() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'quote-invoice-manager' ) ), 403 );
+		}
+
+		$term = isset( $_GET['term'] ) ? sanitize_text_field( wp_unslash( $_GET['term'] ) ) : '';
+		$args = array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => 20,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		);
+		if ( $term ) {
+			$args['s'] = $term;
+		}
+
+		$query = new WP_Query( $args );
+		$results = array();
+		foreach ( $query->posts as $product ) {
+			$wc_product = function_exists( 'wc_get_product' ) ? wc_get_product( $product->ID ) : false;
+			$price      = $wc_product ? $wc_product->get_price() : 0;
+			$results[] = array(
+				'id'    => $product->ID,
+				'name'  => $product->post_title,
+				'price' => $price !== '' ? floatval( $price ) : 0,
+			);
+		}
+
+		wp_send_json_success( $results );
+	}
+
+	/**
+	 * Save invoice meta (items, client, discount, status) and resync the
+	 * WooCommerce order when items change.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 */
+	public function save_invoice_meta( $post_id, $post ) {
+		if ( ! isset( $_POST['qim_invoice_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['qim_invoice_nonce'] ), 'qim_invoice_save' ) ) {
+			return;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+
+		$items = $this->collect_posted_items( 'qim_inv' );
+		update_post_meta( $post_id, '_qim_items', $items );
+
+		update_post_meta( $post_id, '_qim_client_name', sanitize_text_field( $_POST['qim_inv_client_name'] ?? '' ) );
+		update_post_meta( $post_id, '_qim_client_email', sanitize_email( $_POST['qim_inv_client_email'] ?? '' ) );
+
+		$discount = floatval( $_POST['qim_inv_discount'] ?? 0 );
+
+		// Recompute totals: subtotal from items, discount from field, tax
+		// inherited from the source quote's tax rate.
+		$subtotal = 0.0;
+		foreach ( $items as $item ) {
+			$subtotal += floatval( $item['qty'] ) * floatval( $item['price'] );
+		}
+		$quote_id = (int) get_post_meta( $post_id, '_qim_quote_id', true );
+		$tax_rate = $quote_id ? floatval( get_post_meta( $quote_id, '_qim_tax_rate', true ) ) : 0.0;
+		$taxable  = max( 0, $subtotal - $discount );
+		$tax      = $taxable * ( $tax_rate / 100 );
+
+		update_post_meta(
+			$post_id,
+			'_qim_totals',
+			array(
+				'subtotal' => round( $subtotal, 2 ),
+				'discount' => round( $discount, 2 ),
+				'tax'      => round( $tax, 2 ),
+				'total'    => round( $taxable + $tax, 2 ),
+			)
+		);
+
+		$status = sanitize_key( $_POST['qim_inv_status'] ?? '' );
+		if ( in_array( $status, array( 'unpaid', 'paid', 'void' ), true ) ) {
+			update_post_meta( $post_id, '_qim_status', $status );
+			if ( 'paid' === $status ) {
+				update_post_meta( $post_id, '_qim_paid_date', current_time( 'mysql' ) );
+			}
+		}
+
+		// Keep the WooCommerce order in sync when items changed.
+		$order_id = (int) get_post_meta( $post_id, '_qim_order_id', true );
+		if ( $order_id && qim()->woocommerce->is_active() ) {
+			qim()->woocommerce->sync_order_with_invoice( $order_id, $post_id );
 		}
 	}
 

@@ -81,18 +81,43 @@ class QIM_WooCommerce {
 			$order->set_billing_first_name( $name );
 		}
 
-		// One line per quote item for readability.
+		$this->populate_order_items( $order, $invoice_id, $items, $totals );
+
+		$order->calculate_totals();
+		$order->set_address( array( 'email' => $email ? $email : false ), 'billing' );
+		$order->save();
+
+		update_post_meta( $invoice_id, '_qim_order_id', $order->get_id() );
+		update_post_meta( $order->get_id(), '_qim_invoice_id', $invoice_id );
+
+		return $order->get_id();
+	}
+
+	/**
+	 * Fill an order with lines matching the invoice items, plus discount
+	 * and tax reconciliation lines so the order total matches the invoice.
+	 *
+	 * @param WC_Order $order      Order to populate.
+	 * @param int      $invoice_id Invoice post ID.
+	 * @param array    $items      Invoice line items.
+	 * @param array    $totals     Invoice totals (discount, tax used).
+	 */
+	private function populate_order_items( $order, $invoice_id, $items, array $totals ) {
+		// One line per invoice item for readability. Catalogue items keep
+		// their real product; custom items use a generated placeholder.
 		if ( is_array( $items ) ) {
 			foreach ( $items as $item ) {
 				$line_total = floatval( $item['qty'] ) * floatval( $item['price'] );
-				$product_id = $this->get_or_create_line_product( $item['description'] );
-				if ( ! is_wp_error( $product_id ) ) {
+				$product_id = ! empty( $item['product_id'] )
+					? absint( $item['product_id'] )
+					: $this->get_or_create_line_product( $item['description'] );
+				if ( ! is_wp_error( $product_id ) && wc_get_product( $product_id ) ) {
 					$order->add_product( wc_get_product( $product_id ), floatval( $item['qty'] ), array( 'subtotal' => $line_total, 'total' => $line_total ) );
 				}
 			}
 		}
 
-		// Reconciliation line: discount (negative) and tax, so the order
+		// Reconciliation lines: discount (negative) and tax, so the order
 		// total exactly matches the invoice total.
 		$discount = floatval( $totals['discount'] );
 		if ( $discount > 0 ) {
@@ -109,15 +134,44 @@ class QIM_WooCommerce {
 				$order->add_product( wc_get_product( $tax_product ), 1, array( 'subtotal' => $tax, 'total' => $tax ) );
 			}
 		}
+	}
 
+	/**
+	 * Rebuild an existing order's lines to match the (edited) invoice.
+	 *
+	 * Skips orders that are already paid or completed — those must not
+	 * change after payment.
+	 *
+	 * @param int $order_id   WC order ID.
+	 * @param int $invoice_id Invoice post ID.
+	 * @return bool True when the order was resynced.
+	 */
+	public function sync_order_with_invoice( $order_id, $invoice_id ) {
+		if ( ! $this->is_active() || ! function_exists( 'wc_get_order' ) ) {
+			return false;
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return false;
+		}
+
+		if ( in_array( $order->get_status(), array( 'paid', 'completed', 'processing', 'refunded', 'cancelled' ), true ) ) {
+			return false;
+		}
+
+		$items  = get_post_meta( $invoice_id, '_qim_items', true );
+		$totals = QIM_Invoice::get_totals( $invoice_id );
+
+		foreach ( $order->get_items() as $item_id => $item ) {
+			$order->remove_item( $item_id );
+		}
+
+		$this->populate_order_items( $order, $invoice_id, is_array( $items ) ? $items : array(), $totals );
 		$order->calculate_totals();
-		$order->set_address( array( 'email' => $email ? $email : false ), 'billing' );
 		$order->save();
 
-		update_post_meta( $invoice_id, '_qim_order_id', $order->get_id() );
-		update_post_meta( $order->get_id(), '_qim_invoice_id', $invoice_id );
-
-		return $order->get_id();
+		return true;
 	}
 
 	/**

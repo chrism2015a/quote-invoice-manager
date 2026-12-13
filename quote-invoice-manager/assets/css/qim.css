@@ -68,6 +68,73 @@
 .qim-items .qim-col-qty,
 .qim-items .qim-col-price { width: 110px; }
 
+.qim-items .qim-col-source { width: 90px; }
+
+.qim-source-label {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	background: #f0f0f1;
+	color: #3c434a;
+}
+
+/* Catalogue picker modal */
+.qim-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.5);
+	z-index: 100000;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 10vh;
+}
+
+.qim-modal {
+	background: #fff;
+	border-radius: 6px;
+	width: 480px;
+	max-width: 90vw;
+	max-height: 70vh;
+	display: flex;
+	flex-direction: column;
+	box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.qim-modal-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 12px 16px;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.qim-modal-close {
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.qim-modal-search { padding: 12px 16px; border-bottom: 1px solid #dcdcde; }
+
+.qim-modal-input { width: 100%; }
+
+.qim-modal-results { overflow-y: auto; padding: 8px 16px 16px; }
+
+.qim-modal-list { list-style: none; margin: 0; padding: 0; }
+
+.qim-modal-list li { border-bottom: 1px solid #f0f0f1; }
+
+.qim-modal-list .qim-pick-product {
+	width: 100%;
+	text-align: left;
+	padding: 8px 4px;
+	cursor: pointer;
+}
+
+.qim-modal-list .qim-pick-product:hover { background: #f6f7f7; }
+
 .qim-notes {
 	margin-top: 1.5em;
 	padding: 12px 16px;
