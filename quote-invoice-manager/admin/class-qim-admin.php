@@ -91,6 +91,8 @@ class QIM_Admin {
 		$clean['invoice_prefix']    = sanitize_text_field( $input['invoice_prefix'] ?? '' );
 		$clean['quote_valid_days']  = absint( $input['quote_valid_days'] ?? 30 );
 		$clean['tax_rate']          = floatval( $input['tax_rate'] ?? 0 );
+		$clean['quote_slug']        = sanitize_title( $input['quote_slug'] ?? 'quotes' );
+		$clean['invoice_slug']      = sanitize_title( $input['invoice_slug'] ?? 'invoices' );
 		$clean['currency']          = sanitize_text_field( $input['currency'] ?? '' );
 		$clean['business_name']     = sanitize_text_field( $input['business_name'] ?? '' );
 		$clean['business_address']  = sanitize_textarea_field( $input['business_address'] ?? '' );
@@ -922,6 +924,16 @@ class QIM_Admin {
 					<tr>
 						<th><label for="qim_tax_rate"><?php esc_html_e( 'Default Tax Rate (%)', 'quote-invoice-manager' ); ?></label></th>
 						<td><input type="number" step="any" id="qim_tax_rate" name="qim_settings[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" min="0" /></td>
+					</tr>
+					<tr>
+						<th><label for="qim_quote_slug"><?php esc_html_e( 'Quote Page Slug', 'quote-invoice-manager' ); ?></label></th>
+						<td><input type="text" id="qim_quote_slug" name="qim_settings[quote_slug]" value="<?php echo esc_attr( $s['quote_slug'] ); ?>" class="regular-text" />
+							<p class="description"><?php esc_html_e( 'URL segment for quote pages, e.g. https://yoursite.com/THIS/quote-slug/. Letters, numbers and dashes. Save, then visit Settings → Permalinks and click Save once to apply.', 'quote-invoice-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th><label for="qim_invoice_slug"><?php esc_html_e( 'Invoice Page Slug', 'quote-invoice-manager' ); ?></label></th>
+						<td><input type="text" id="qim_invoice_slug" name="qim_settings[invoice_slug]" value="<?php echo esc_attr( $s['invoice_slug'] ); ?>" class="regular-text" />
+							<p class="description"><?php esc_html_e( 'URL segment for invoice pages. Save, then visit Settings → Permalinks and click Save once to apply.', 'quote-invoice-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th><label for="qim_terms"><?php esc_html_e( 'Default Terms', 'quote-invoice-manager' ); ?></label></th>

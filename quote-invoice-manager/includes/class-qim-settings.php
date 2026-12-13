@@ -34,6 +34,8 @@ class QIM_Settings {
 			'invoice_next_num'  => 1,
 			'quote_valid_days'  => 30,
 			'tax_rate'          => 0,
+			'quote_slug'        => 'quotes',
+			'invoice_slug'      => 'invoices',
 			'currency'          => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : get_option( 'currency_code', '' ),
 			'business_name'     => get_bloginfo( 'name' ),
 			'business_address'  => '',

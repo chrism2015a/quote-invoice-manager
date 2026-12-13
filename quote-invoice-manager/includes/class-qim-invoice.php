@@ -41,7 +41,7 @@ class QIM_Invoice {
 				'supports'     => array( 'title' ),
 				'show_in_rest' => false,
 				'has_archive'  => true,
-				'rewrite'      => array( 'slug' => 'invoices' ),
+				'rewrite'      => array( 'slug' => qim()->settings->get( 'invoice_slug', 'invoices' ) ),
 			)
 		);
 	}
