@@ -30,6 +30,10 @@ class QIM_Portal {
 		add_action( 'template_redirect', array( $this, 'maybe_handle_login' ), 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_register' ), 2 );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_email_link' ), 3 );
+		// WooCommerce order-pay (?key=wc_order_...) on a document URL must reach the
+		// real checkout payment page, not the portal gate. Runs before the gate so a
+		// stale pay link that still points at a document URL is forwarded to payment.
+		add_action( 'template_redirect', array( $this, 'maybe_handle_order_pay_key' ), 3 );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_logout' ) );
 		add_action( 'template_redirect', array( $this, 'gate_document_pages' ), 4 );
 		// Pretty URLs: /my-quotes/quotes/<uid>/ and /my-quotes/invoices/<uid>/.
@@ -123,6 +127,107 @@ class QIM_Portal {
 		}
 		wp_safe_redirect( add_query_arg( $args, $this->portal_page_url() ) );
 		exit;
+	}
+
+	/**
+	 * Forward a WooCommerce order-pay request (?key=wc_order_...) that lands on a
+	 * quote/invoice document URL to the order's real checkout payment page.
+	 *
+	 * Old/legacy pay links sometimes point at the document permalink instead of the
+	 * order-pay endpoint. Without this, the document gate would bounce the customer
+	 * to the portal login instead of letting them pay. The key must resolve to a
+	 * payable order linked to this document; otherwise we fall through to normal
+	 * gating.
+	 */
+	public function maybe_handle_order_pay_key() {
+		if ( is_admin() || ! isset( $_GET['key'] ) ) {
+			return;
+		}
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return;
+		}
+
+		$queried = get_queried_object();
+		if ( ! $queried instanceof WP_Post ) {
+			return;
+		}
+		if ( ! in_array( $queried->post_type, array( QIM_Quote::POST_TYPE, QIM_Invoice::POST_TYPE ), true ) ) {
+			return;
+		}
+
+		$key = sanitize_text_field( wp_unslash( $_GET['key'] ) );
+		if ( '' === $key || 0 !== strpos( $key, 'wc_order_' ) ) {
+			return;
+		}
+
+		$order = $this->order_for_pay_key( $queried, $key );
+		if ( ! $order ) {
+			return; // No matching payable order — let normal gating handle it.
+		}
+
+		$pay_url = $order->get_checkout_payment_url();
+		if ( ! $pay_url || '' === $pay_url ) {
+			return;
+		}
+
+		wp_safe_redirect( $pay_url );
+		exit;
+	}
+
+	/**
+	 * Resolve the WooCommerce order for a document whose URL carries an order-pay
+	 * ?key=. wc_get_order() takes an order ID (not a key) and the incoming URL is
+	 * the document permalink, so map document → order and confirm the key matches.
+	 *
+	 * @param WP_Post $doc Quote or invoice post.
+	 * @param string  $key Order pay key from the URL (wc_order_...).
+	 * @return WC_Order|null
+	 */
+	private function order_for_pay_key( $doc, $key ) {
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return null;
+		}
+
+		$candidates = array();
+
+		if ( QIM_Invoice::POST_TYPE === $doc->post_type ) {
+			$order_id = (int) get_post_meta( $doc->ID, '_qim_order_id', true );
+			if ( $order_id ) {
+				$candidates[] = $order_id;
+			}
+
+			// Fallback for legacy invoices where only the order-side backlink
+			// (_qim_invoice_id) was written: find the order by that meta.
+			if ( function_exists( 'wc_get_orders' ) ) {
+				$found = wc_get_orders(
+					array(
+						'limit'        => 5,
+						'meta_key'     => '_qim_invoice_id',
+						'meta_value'   => $doc->ID,
+						'orderby'      => 'ID',
+						'order'        => 'DESC',
+						'return'       => 'ids',
+					)
+				);
+				if ( is_array( $found ) ) {
+					$candidates = array_merge( $candidates, array_map( 'intval', $found ) );
+				}
+			}
+		}
+
+		$candidates = array_unique( array_filter( $candidates ) );
+		foreach ( $candidates as $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			// Constant-time compare of the URL key against this order's pay key.
+			if ( hash_equals( (string) $order->get_order_key(), $key ) ) {
+				return $order;
+			}
+		}
+
+		return null;
 	}
 
 	/**
