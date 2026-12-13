@@ -49,16 +49,18 @@ class QIM_Emails {
 			echo '<p><em>' . esc_html__( 'No emails have been attempted yet.', 'quote-invoice-manager' ) . '</em></p>';
 			return;
 		}
-		echo '<table class="widefat striped" style="max-width:700px;">';
+		echo '<table class="widefat striped" style="max-width:900px;">';
 		echo '<thead><tr><th>' . esc_html__( 'When', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'To', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'Subject', 'quote-invoice-manager' ) . '</th><th>' . esc_html__( 'Result', 'quote-invoice-manager' ) . '</th></tr></thead><tbody>';
 		foreach ( $log as $row ) {
 			echo '<tr>';
 			echo '<td>' . esc_html( $row['time'] ?? '' ) . '</td>';
 			echo '<td>' . esc_html( $row['to'] ?? '' ) . '</td>';
 			echo '<td>' . esc_html( $row['subj'] ?? '' ) . '</td>';
-			echo '<td>' . ( ! empty( $row['sent'] )
-				? '<span style="color:green;">' . esc_html__( 'handed to wp_mail', 'quote-invoice-manager' ) . '</span>'
-				: '<span style="color:#b32d2e;font-weight:bold;">' . esc_html__( 'FAILED', 'quote-invoice-manager' ) . '</span>' ) . '</td>';
+			if ( ! empty( $row['sent'] ) ) {
+				echo '<td><span style="color:green;">' . esc_html__( 'handed to wp_mail', 'quote-invoice-manager' ) . '</span></td>';
+			} else {
+				echo '<td><span style="color:#b32d2e;font-weight:bold;">' . esc_html__( 'FAILED', 'quote-invoice-manager' ) . '</span><br/><small>' . esc_html( $row['error'] ?? '' ) . '</small></td>';
+			}
 			echo '</tr>';
 		}
 		echo '</tbody></table>';
@@ -419,12 +421,32 @@ class QIM_Emails {
 	 * @return bool
 	 */
 	private function send( $to, $subject, $html ) {
+		$from_email = sanitize_email( qim()->settings->get( 'business_email', get_option( 'admin_email' ) ) );
+		$from_name  = qim()->settings->get( 'business_name', get_bloginfo( 'name' ) );
+
 		$headers = array(
 			'Content-Type: text/html; charset=UTF-8',
-			'Reply-To: ' . sanitize_email( qim()->settings->get( 'business_email', get_option( 'admin_email' ) ) ),
 		);
+		if ( $from_email && is_email( $from_email ) ) {
+			// Explicit From: many hosts reject mail when the envelope sender
+			// (www-data@host) doesn't match the domain; a proper From on our
+			// own domain is the single most effective fix without SMTP.
+			$headers[] = 'From: ' . $this->encode_header( $from_name ) . ' <' . $from_email . '>';
+		}
+		if ( $from_email && is_email( $from_email ) ) {
+			$headers[] = 'Reply-To: ' . $from_email;
+		}
+
+		// Capture why wp_mail() failed, if it did.
+		$error   = null;
+		$capture = static function ( $phpmailer ) use ( &$error ) {
+			$error = $phpmailer->ErrorInfo;
+		};
+		add_action( 'phpmailer_init', $capture );
 
 		$sent = wp_mail( $to, $subject, $html, $headers );
+
+		remove_action( 'phpmailer_init', $capture );
 
 		// Persistent log so mail behaviour can be diagnosed without admin notices.
 		$log = get_option( 'qim_email_log', array() );
@@ -438,6 +460,7 @@ class QIM_Emails {
 				'to'    => $to,
 				'subj'  => $subject,
 				'sent'  => (bool) $sent,
+				'error' => $sent ? '' : ( $error ? $error : 'wp_mail() returned false with no detail' ),
 			)
 		);
 		update_option( 'qim_email_log', array_slice( $log, 0, 20 ) );
@@ -445,13 +468,29 @@ class QIM_Emails {
 		if ( ! $sent ) {
 			self::record_error(
 				sprintf(
-					/* translators: %s: recipient address */
-					__( 'Email to %s was not sent. Check the site mail/SMTP setup (WP Mail SMTP plugin or define SMTP in wp-config).', 'quote-invoice-manager' ),
-					$to
+					/* translators: 1: recipient address, 2: error detail */
+					__( 'Email to %1$s was not sent: %2$s. Check your mail/SMTP setup (WP Mail SMTP plugin recommended).', 'quote-invoice-manager' ),
+					$to,
+					$error ? $error : 'no detail from the mailer'
 				)
 			);
 		}
 
 		return $sent;
+	}
+
+	/**
+	 * RFC 2047-encode a display name for email headers.
+	 *
+	 * @param string $name Raw name.
+	 * @return string
+	 */
+	private function encode_header( $name ) {
+		$name = (string) $name;
+		if ( '' === $name ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions
+		return function_exists( 'mb_encode_mimeheader' ) ? mb_encode_mimeheader( $name ) : $name;
 	}
 }
