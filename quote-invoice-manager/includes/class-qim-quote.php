@@ -41,8 +41,8 @@ class QIM_Quote {
 				),
 				'public'       => true,
 				'menu_icon'    => 'dashicons-media-document',
-				'supports'     => array( 'title', 'editor', 'author' ),
-				'show_in_rest' => true,
+				'supports'     => array( 'title', 'author' ),
+				'show_in_rest' => false,
 				'has_archive'  => true,
 				'rewrite'      => array( 'slug' => 'quotes' ),
 			)

@@ -26,6 +26,7 @@ class QIM_Admin {
 		add_action( 'add_meta_boxes', array( $this, 'meta_boxes' ) );
 		add_action( 'admin_init', array( $this, 'remove_editor_support' ), 5 );
 		add_action( 'add_meta_boxes', array( $this, 'force_visible_metaboxes' ), 999 );
+		add_action( 'admin_head', array( $this, 'style_title_field' ), 5 );
 		add_action( 'save_post_qim_quote', array( $this, 'save_quote_meta' ), 10, 2 );
 		add_action( 'save_post_qim_quote', array( $this, 'assign_number_on_create' ), 10, 2 );
 		add_action( 'save_post_qim_invoice', array( $this, 'save_invoice_meta' ), 10, 2 );
@@ -136,6 +137,25 @@ class QIM_Admin {
 			20,
 			2
 		);
+	}
+
+	/**
+	 * Tidy up the quote/invoice editor screen: emphasise the title field and
+	 * hide any leftover editor placeholder, since the items metabox is the
+	 * only editing surface.
+	 */
+	public function style_title_field() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->id, array( 'qim_quote', 'qim_invoice' ), true ) ) {
+			return;
+		}
+		?>
+		<style>
+			#titlewrap { margin: 16px 0 4px; }
+			#titlewrap input#title { font-size: 1.4em; padding: 8px 12px; }
+			#postdivrich:empty, .wp-editor-wrap:empty { display: none !important; }
+		</style>
+		<?php
 	}
 
 	/**

@@ -38,8 +38,8 @@ class QIM_Invoice {
 				),
 				'public'       => true,
 				'menu_icon'    => 'dashicons-cart',
-				'supports'     => array( 'title', 'editor' ),
-				'show_in_rest' => true,
+				'supports'     => array( 'title' ),
+				'show_in_rest' => false,
 				'has_archive'  => true,
 				'rewrite'      => array( 'slug' => 'invoices' ),
 			)
