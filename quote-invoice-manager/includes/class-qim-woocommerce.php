@@ -136,12 +136,15 @@ class QIM_WooCommerce {
 			return $order;
 		}
 
-		// Attach billing email/name when provided.
+		// Attach billing email/name when provided. (WC_Order has no set_email()
+		// — that caused the fatal on Create Payment Order.)
 		$email = get_post_meta( $invoice_id, '_qim_client_email', true );
 		$name  = get_post_meta( $invoice_id, '_qim_client_name', true );
 		if ( $email ) {
 			$order->set_billing_email( $email );
-			$order->set_email( $email );
+			if ( method_exists( $order, 'set_email' ) ) {
+				$order->set_email( $email );
+			}
 		}
 		if ( $name ) {
 			$order->set_billing_first_name( $name );
