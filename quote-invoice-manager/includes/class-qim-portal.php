@@ -277,7 +277,7 @@ class QIM_Portal {
 			$this->set_portal_error( __( 'Please enter a valid email address.', 'quote-invoice-manager' ) );
 			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'register', $redirect ) : $this->portal_url( 'register' ) );
 		}
-		if ( user_exists( $email ) || get_user_by( 'email', $email ) ) {
+		if ( get_user_by( 'email', $email ) ) {
 			$this->set_portal_error( __( 'An account with that email already exists. Please log in instead.', 'quote-invoice-manager' ) );
 			$this->portal_redirect( $redirect ? add_query_arg( 'qim_portal', 'login', $redirect ) : $this->portal_url( 'login' ) );
 		}

@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.5
+Stable tag: 0.7.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.6 =
+* Fix: fatal "Call to undefined function user_exists()" when submitting the portal registration form — user_exists() is not a WordPress function; the existing-email check now uses get_user_by( 'email', ... ) only.
 
 = 0.7.5 =
 * Fix: internal errors recorded via QIM_Emails::record_error() (invoice creation failures, WooCommerce order creation failures) are now also written to the persistent email log on the settings screen — previously they only appeared in a 5-minute admin transient notice and were lost once dismissed.
