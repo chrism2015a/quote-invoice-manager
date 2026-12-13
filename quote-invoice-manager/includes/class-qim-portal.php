@@ -30,61 +30,37 @@ class QIM_Portal {
 		add_action( 'template_redirect', array( $this, 'maybe_handle_logout' ) );
 		add_action( 'template_redirect', array( $this, 'gate_document_pages' ), 4 );
 		// Pretty URLs: /my-quotes/quotes/<uid>/ and /my-quotes/invoices/<uid>/.
-		add_action( 'template_redirect', array( $this, 'maybe_render_routed_document' ), 2 );
+		// Runs on parse_request (before the query is built) so a routed
+		// document becomes the queried object and the normal document flow
+		// (render + gating) takes over — no separate routing, no redirect loops.
+		add_filter( 'parse_request', array( $this, 'maybe_route_document' ), 20 );
 		add_filter( 'woocommerce_registration_generate_username', '__return_false' );
 	}
 
 	/**
-	 * Render a document requested through a pretty portal URL
-	 * (set by QIM_Urls::maybe_route on parse_request).
+	 * When QIM_Urls matched a pretty document URL, make that document the
+	 * queried object so the standard renderer/gating path serves it.
+	 *
+	 * @param WP $wp Main query object.
+	 * @return WP
 	 */
-	public function maybe_render_routed_document() {
-		$doc_id = isset( $GLOBALS['wp_query'] ) ? absint( $GLOBALS['wp_query']->get( 'qim_doc_route' ) ) : 0;
+	public function maybe_route_document( $wp ) {
+		$doc_id = isset( $wp->query_vars['qim_doc_route'] ) ? absint( $wp->query_vars['qim_doc_route'] ) : 0;
 		if ( ! $doc_id ) {
-			return;
+			return $wp;
 		}
 
 		$doc = get_post( $doc_id );
 		if ( ! $doc ) {
-			return;
+			return $wp;
 		}
 
-		// Same gating rules as direct document URLs.
-		if ( isset( $_GET['qim_key'] )
-			&& QIM_Emails::is_valid_key( $doc_id, sanitize_text_field( wp_unslash( $_GET['qim_key'] ) ) ) ) {
-			// Valid token: pass through.
-		} elseif ( is_user_logged_in() ) {
-			$owner_id = (int) get_post_meta( $doc_id, '_qim_user_id', true );
-			$user     = wp_get_current_user();
-			$email    = get_post_meta( $doc_id, '_qim_client_email', true );
-			if ( $owner_id && $owner_id !== get_current_user_id() ) {
-				$this->denied();
-				return;
-			}
-			if ( ! $owner_id && $email && strtolower( $email ) === strtolower( $user->user_email ) ) {
-				update_post_meta( $doc_id, '_qim_user_id', get_current_user_id() );
-			}
-		} else {
-			// Not logged in: portal registration flow, prefilled, returning here.
-			$args = array(
-				'qim_view'    => 'register',
-				'redirect_to' => QIM_Urls::document_url( $doc ),
-			);
-			$email = get_post_meta( $doc_id, '_qim_client_email', true );
-			$name  = get_post_meta( $doc_id, '_qim_client_name', true );
-			if ( $email ) {
-				$args['email'] = $email;
-			}
-			if ( $name ) {
-				$args['name'] = $name;
-			}
-			wp_safe_redirect( add_query_arg( $args, $this->portal_page_url() ) );
-			exit;
-		}
+		$wp->query_vars['p']         = $doc_id;
+		$wp->query_vars['pagename']  = '';
+		$wp->queried_object    = $doc;
+		$wp->queried_object_id = $doc_id;
 
-		// Render with the same front-end renderer used for direct permalinks.
-		qim()->frontend->render_routed_document( $doc );
-		exit;
+		return $wp;
 	}
 
 	/**

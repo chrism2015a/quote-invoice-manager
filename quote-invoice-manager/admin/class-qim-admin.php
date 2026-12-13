@@ -418,6 +418,9 @@ class QIM_Admin {
 				</button>
 			</p>
 		<?php endif; ?>
+		<p>
+			<a href="<?php echo esc_url( QIM_Urls::document_url( $post ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View in portal', 'quote-invoice-manager' ); ?></a>
+		</p>
 		<?php if ( $order_id ) : ?>
 			<p>
 				<?php esc_html_e( 'WooCommerce order:', 'quote-invoice-manager' ); ?>
@@ -789,7 +792,12 @@ class QIM_Admin {
 	public function invoice_column_content( $column, $post_id ) {
 		switch ( $column ) {
 			case 'qim_invoice_number':
-				echo esc_html( get_post_meta( $post_id, '_qim_number', true ) );
+				$number = get_post_meta( $post_id, '_qim_number', true );
+				if ( $number ) {
+					echo '<a href="' . esc_url( QIM_Urls::document_url( $post_id ) ) . '" target="_blank" rel="noopener">' . esc_html( $number ) . '</a>';
+				} else {
+					echo esc_html( $number );
+				}
 				break;
 			case 'qim_invoice_status':
 				$status = QIM_Invoice::get_status( $post_id );
@@ -864,6 +872,7 @@ class QIM_Admin {
 							<td><?php echo QIM_Quote::status_badge( $quote->ID ); // phpcs:ignore -- trusted HTML. ?></td>
 							<td>
 								<a href="<?php echo esc_url( $edit_link ); ?>"><?php esc_html_e( 'Edit', 'quote-invoice-manager' ); ?></a> |
+								<a href="<?php echo esc_url( QIM_Urls::document_url( $quote ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View', 'quote-invoice-manager' ); ?></a> |
 								<?php if ( QIM_Quote::STATUS_APPROVED === QIM_Quote::get_status( $quote->ID ) ) : ?>
 									<form method="post" style="display:inline;">
 										<?php wp_nonce_field( 'qim_generate_invoice' ); ?>

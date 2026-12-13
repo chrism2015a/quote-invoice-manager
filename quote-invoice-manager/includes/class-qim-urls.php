@@ -23,8 +23,8 @@ class QIM_Urls {
 	const MAX_UID_LENGTH = 64;
 
 	public function __construct() {
-		add_filter( 'parse_request', array( $this, 'maybe_route' ), 5 );
-		add_filter( 'parse_request', array( $this, 'redirect_legacy' ), 6 );
+		add_filter( 'parse_request', array( $this, 'maybe_route' ), 15 );
+		add_filter( 'parse_request', array( $this, 'redirect_legacy' ), 16 );
 	}
 
 	/**
@@ -129,7 +129,13 @@ class QIM_Urls {
 
 		$parts = explode( '/', substr( $path, strlen( $portal_path ) + 1 ) );
 		if ( 2 !== count( $parts ) ) {
-			return $wp; // e.g. /my-quotes/anything/else — let WordPress handle it.
+			return $wp; // e.g. /my-quotes/anything/else or the portal root.
+		}
+
+		// Never intercept portal view links (?qim_view=login|register|portal)
+		// or portal query params — those belong to the portal page itself.
+		if ( ! empty( $_GET['qim_view'] ) || ! empty( $_GET['qim_portal'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return $wp;
 		}
 
 		list( $kind, $uid ) = $parts;
@@ -146,7 +152,9 @@ class QIM_Urls {
 			return $wp; // Unknown uid — 404 as usual.
 		}
 
-		// Serve the document through the portal's document router.
+		// Mark the request as a routed document. QIM_Portal::maybe_route_document()
+		// (parse_request, later priority) turns this into the queried object so
+		// the normal document render + gating flow serves it.
 		$wp->query_vars['qim_doc_route']      = $doc->ID;
 		$wp->query_vars['qim_doc_route_kind'] = $kind;
 		// Keep the original query args (qim_key, qim_action, _wpnonce, ...).
@@ -167,6 +175,24 @@ class QIM_Urls {
 	public function redirect_legacy( $wp ) {
 		if ( ! self::portal_active() || ! isset( $wp->query_vars['pagename'] ) ) {
 			return $wp;
+		}
+
+		// Portal's own URLs (view links, emailed portal links) are not legacy
+		// document permalinks — never redirect them.
+		if ( ! empty( $_GET['qim_view'] ) || ! empty( $_GET['qim_portal'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return $wp;
+		}
+
+		// Only redirect when the request is actually resolving to the portal
+		// page (WordPress falls back to it for unmatched URLs). Without this
+		// check, a registered page literally named "quotes" or "invoices"
+		// would be hijacked.
+		$resolved = $wp->get( 'pagename' );
+		if ( $resolved ) {
+			$resolved_post = get_page_by_path( $resolved, OBJECT );
+			if ( ! $resolved_post instanceof WP_Post || (int) $resolved_post->ID !== (int) get_option( 'qim_portal_page_id' ) ) {
+				return $wp;
+			}
 		}
 
 		$pagename = (string) $wp->query_vars['pagename'];
