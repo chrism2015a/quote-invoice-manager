@@ -74,6 +74,25 @@ class QIM_Emails {
 	 */
 	public static function record_error( $message ) {
 		set_transient( 'qim_last_error', $message, 5 * MINUTE_IN_SECONDS );
+
+		// Mirror into the persistent email log so errors that happen outside
+		// a send attempt (invoice creation, order creation) are still visible
+		// on the settings screen after the admin notice has been dismissed.
+		$log = get_option( 'qim_email_log', array() );
+		if ( ! is_array( $log ) ) {
+			$log = array();
+		}
+		array_unshift(
+			$log,
+			array(
+				'time'  => current_time( 'mysql' ),
+				'to'    => __( '(internal)', 'quote-invoice-manager' ),
+				'subj'  => __( 'Plugin error', 'quote-invoice-manager' ),
+				'sent'  => false,
+				'error' => $message,
+			)
+		);
+		update_option( 'qim_email_log', array_slice( $log, 0, 20 ) );
 	}
 
 	/**
@@ -319,13 +338,14 @@ class QIM_Emails {
 			return;
 		}
 
-		// The invoice CPT is only registered when WooCommerce is active; if it
-		// is missing the post type simply doesn't exist and creation fails.
+		// The invoice CPT is always registered (since 0.7.2 the WooCommerce check
+		// was dropped so quotes stay approvable even when Woo is deactivated); this
+		// guard only fires if registration was somehow bypassed.
 		if ( ! post_type_exists( QIM_Invoice::POST_TYPE ) ) {
 			self::record_error(
 				sprintf(
 					/* translators: %s: quote number */
-					__( 'Could not create an invoice for quote %s — the Invoice post type is not registered. Is WooCommerce active?', 'quote-invoice-manager' ),
+					__( 'Could not create an invoice for quote %s — the Invoice post type is not registered.', 'quote-invoice-manager' ),
 					get_post_meta( $quote_id, '_qim_number', true )
 				)
 			);
@@ -468,13 +488,18 @@ class QIM_Emails {
 		update_option( 'qim_email_log', array_slice( $log, 0, 20 ) );
 
 		if ( ! $sent ) {
-			self::record_error(
+			// Transient-only (no record_error()): the persistent log already
+			// has this exact failure from send(), and record_error() would
+			// add a duplicate row.
+			set_transient(
+				'qim_last_error',
 				sprintf(
 					/* translators: 1: recipient address, 2: error detail */
 					__( 'Email to %1$s was not sent: %2$s. Check your mail/SMTP setup (WP Mail SMTP plugin recommended).', 'quote-invoice-manager' ),
 					$to,
 					$error ? $error : 'no detail from the mailer'
-				)
+				),
+				5 * MINUTE_IN_SECONDS
 			);
 		}
 

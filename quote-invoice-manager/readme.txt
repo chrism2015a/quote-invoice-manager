@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.4
+Stable tag: 0.7.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,11 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.5 =
+* Fix: internal errors recorded via QIM_Emails::record_error() (invoice creation failures, WooCommerce order creation failures) are now also written to the persistent email log on the settings screen — previously they only appeared in a 5-minute admin transient notice and were lost once dismissed.
+* Fix: a failed wp_mail() no longer writes a duplicate row into the email log (the send failure was logged twice — once as a send row, once as an internal error row).
+* Fix: stale comment/message claimed the invoice post type requires WooCommerce to be active; it has always been registered unconditionally since 0.7.2.
 
 = 0.7.4 =
 * Fix: registration redirect sent the client name as ?name=, a reserved WordPress query var — WP matched it as a post slug and returned 404 for logged-out visitors clicking emailed quote/invoice links. The name is now sent as ?qim_name= (registration form prefills as before).
