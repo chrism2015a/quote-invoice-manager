@@ -21,6 +21,7 @@ class QIM_Admin {
 		add_action( 'admin_menu', array( $this, 'menus' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_init', array( $this, 'handle_post_actions' ) );
+		add_action( 'admin_init', array( $this, 'handle_send_quote_email' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 
 		add_action( 'add_meta_boxes', array( $this, 'meta_boxes' ) );
@@ -39,6 +40,25 @@ class QIM_Admin {
 		add_action( 'manage_qim_invoice_posts_custom_column', array( $this, 'invoice_column_content' ), 10, 2 );
 
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
+		add_action( 'admin_notices', array( $this, 'email_notice' ) );
+	}
+
+	/**
+	 * Notice after Send/Resend Quote Email.
+	 */
+	public function email_notice() {
+		$status = get_transient( 'qim_admin_notice_' . get_current_user_id() );
+		if ( ! $status ) {
+			return;
+		}
+		delete_transient( 'qim_admin_notice_' . get_current_user_id() );
+
+		$class = 'sent' === $status ? 'notice-success' : 'notice-error';
+		$text  = 'sent' === $status
+			? __( 'Quote email sent to the client.', 'quote-invoice-manager' )
+			: __( 'Quote email could not be sent — check the client email address and your mail setup.', 'quote-invoice-manager' );
+
+		echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
 	}
 
 	public function menus() {
@@ -115,6 +135,7 @@ class QIM_Admin {
 
 	public function meta_boxes() {
 		add_meta_box( 'qim_quote_items', __( 'Quote Items', 'quote-invoice-manager' ), array( $this, 'render_quote_metabox' ), 'qim_quote', 'normal', 'core' );
+		add_meta_box( 'qim_quote_customer_notes', __( 'Customer Notes', 'quote-invoice-manager' ), array( $this, 'render_customer_notes_metabox' ), 'qim_quote', 'normal', 'core' );
 		add_meta_box( 'qim_quote_actions', __( 'Workflow', 'quote-invoice-manager' ), array( $this, 'render_workflow_metabox' ), 'qim_quote', 'side', 'core' );
 
 		add_meta_box( 'qim_invoice_items', __( 'Invoice Items', 'quote-invoice-manager' ), array( $this, 'render_invoice_metabox' ), 'qim_invoice', 'normal', 'core' );
@@ -398,6 +419,7 @@ class QIM_Admin {
 
 	public function render_workflow_metabox( $post ) {
 		$status = QIM_Quote::get_status( $post->ID );
+		$client_email = get_post_meta( $post->ID, '_qim_client_email', true );
 		?>
 		<p>
 			<label for="qim_status"><strong><?php esc_html_e( 'Status', 'quote-invoice-manager' ); ?></strong></label><br/>
@@ -419,7 +441,67 @@ class QIM_Admin {
 		<p>
 			<?php echo QIM_Quote::status_badge( $post->ID ); // phpcs:ignore -- trusted HTML. ?>
 		</p>
+
+		<p style="border-top:1px solid #ddd;padding-top:8px;">
+			<strong><?php esc_html_e( 'Customer Email', 'quote-invoice-manager' ); ?></strong><br/>
+			<?php if ( is_email( $client_email ) ) : ?>
+				<?php echo esc_html( $client_email ); ?><br/>
+				<a href="<?php echo esc_url( QIM_Emails::secure_link( $post->ID ) ); ?>" target="_blank"><?php esc_html_e( 'Open secure quote link', 'quote-invoice-manager' ); ?></a><br/>
+				<form method="post" style="margin-top:4px;">
+					<?php wp_nonce_field( 'qim_send_quote_email_' . $post->ID ); ?>
+					<button type="submit" name="qim_send_quote_email" class="button" value="<?php echo esc_attr( $post->ID ); ?>">
+						<?php esc_html_e( 'Send / Resend Quote Email', 'quote-invoice-manager' ); ?>
+					</button>
+				</form>
+			<?php else : ?>
+				<em><?php esc_html_e( 'No client email set on this quote.', 'quote-invoice-manager' ); ?></em>
+			<?php endif; ?>
+		</p>
 		<?php
+	}
+
+	/**
+	 * Display customer notes left from the front-end quote page.
+	 *
+	 * @param WP_Post $post Quote post.
+	 */
+	public function render_customer_notes_metabox( $post ) {
+		$notes = get_post_meta( $post->ID, '_qim_customer_notes', true );
+		$notes = is_array( $notes ) ? $notes : array();
+
+		echo '<p><strong>' . esc_html__( 'Notes from the customer', 'quote-invoice-manager' ) . '</strong></p>';
+		if ( empty( $notes ) ) {
+			echo '<p><em>' . esc_html__( 'No customer notes yet.', 'quote-invoice-manager' ) . '</em></p>';
+			return;
+		}
+		echo '<ul style="margin:0;">';
+		foreach ( $notes as $note ) {
+			echo '<li style="margin-bottom:8px;">';
+			echo esc_html( $note['text'] ?? '' );
+			if ( ! empty( $note['time'] ) ) {
+				echo '<br/><span style="color:#666;font-size:12px;">' . esc_html( $note['time'] ) . '</span>';
+			}
+			echo '</li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * Handle "Send / Resend Quote Email" from the Workflow metabox.
+	 */
+	public function handle_send_quote_email() {
+		if ( ! isset( $_POST['qim_send_quote_email'] ) ) {
+			return;
+		}
+		$quote_id = absint( $_POST['qim_send_quote_email'] );
+		check_admin_referer( 'qim_send_quote_email_' . $quote_id );
+
+		if ( ! current_user_can( 'edit_post', $quote_id ) ) {
+			return;
+		}
+
+		$sent = qim()->emails->send_quote_email( $quote_id );
+		set_transient( 'qim_admin_notice_' . get_current_user_id(), $sent ? 'sent' : 'failed', 30 );
 	}
 
 	/**
@@ -612,6 +694,9 @@ class QIM_Admin {
 		if ( is_wp_error( $result ) ) {
 			wp_die( esc_html( $result->get_error_message() ) );
 		}
+
+		// Email the customer the new invoice with its WooCommerce pay link.
+		qim()->emails->send_invoice_email( $result );
 
 		wp_safe_redirect( admin_url( 'post.php?post=' . $result . '&action=edit' ) );
 		exit;

@@ -17,7 +17,81 @@ defined( 'ABSPATH' ) || exit;
 class QIM_Frontend {
 
 	public function __construct() {
-		add_action( 'template_redirect', array( $this, 'maybe_render_single' ) );
+		add_action( 'template_redirect', array( $this, 'maybe_render_single' ), 5 );
+	}
+
+	/**
+	 * Handle one-click approve/decline links from the customer email.
+	 *
+	 * URLs look like /quotes/123/?qim_key=<token>&qim_action=approve&_wpnonce=<nonce>.
+	 * The token proves the recipient received the email; the nonce adds CSRF
+	 * protection for link prefetchers/crawlers.
+	 */
+	public function maybe_handle_token_action() {
+		if ( ! isset( $_GET['qim_action'], $_GET['qim_key'], $_GET['_wpnonce'] ) ) {
+			return;
+		}
+
+		$quote = $this->get_queried_quote();
+		if ( ! $quote ) {
+			return;
+		}
+
+		$action = sanitize_key( wp_unslash( $_GET['qim_action'] ) );
+		if ( ! in_array( $action, array( 'approve', 'decline' ), true ) ) {
+			return;
+		}
+		if ( ! QIM_Emails::is_valid_key( $quote->ID, sanitize_text_field( wp_unslash( $_GET['qim_key'] ) ) ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), 'qim_client_action_' . $quote->ID ) ) {
+			return;
+		}
+		if ( ! QIM_Quote::is_approvable( $quote->ID ) ) {
+			return;
+		}
+
+		$this->apply_quote_action( $quote->ID, $action );
+		exit;
+	}
+
+	/**
+	 * Apply an approve/decline action to a quote and redirect to a clean URL.
+	 *
+	 * @param int    $quote_id Quote ID.
+	 * @param string $action   'approve'|'decline'.
+	 */
+	private function apply_quote_action( $quote_id, $action ) {
+		if ( 'approve' === $action ) {
+			QIM_Quote::set_status( $quote_id, QIM_Quote::STATUS_APPROVED );
+			do_action( 'qim_quote_approved', $quote_id );
+		} elseif ( 'decline' === $action ) {
+			QIM_Quote::set_status( $quote_id, QIM_Quote::STATUS_DECLINED );
+		}
+
+		wp_safe_redirect(
+			remove_query_arg( array( 'qim_action', 'qim_key', '_wpnonce' ), get_permalink( $quote_id ) )
+		);
+		exit;
+	}
+
+	/**
+	 * Resolve the quote post for the current request (by queried object or ?p=).
+	 *
+	 * @return WP_Post|null
+	 */
+	private function get_queried_quote() {
+		$queried = get_queried_object();
+		if ( $queried instanceof WP_Post && QIM_Quote::POST_TYPE === $queried->post_type ) {
+			return $queried;
+		}
+		if ( isset( $_GET['p'] ) ) {
+			$post = get_post( absint( $_GET['p'] ) );
+			if ( $post && QIM_Quote::POST_TYPE === $post->post_type ) {
+				return $post;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -27,6 +101,9 @@ class QIM_Frontend {
 		if ( is_admin() || ! isset( $_SERVER['REQUEST_URI'] ) ) {
 			return;
 		}
+
+		// One-click approve/decline from the email runs before any rendering.
+		$this->maybe_handle_token_action();
 
 		$queried = get_queried_object();
 		if ( ! $queried instanceof WP_Post ) {
@@ -136,6 +213,13 @@ class QIM_Frontend {
 
 		// Handle approve/decline POSTs directly on this page.
 		$this->maybe_handle_action( $quote_id );
+
+		// Customers arriving via the secure email link may add notes.
+		$has_key = isset( $_GET['qim_key'] ) && QIM_Emails::is_valid_key( $quote_id, sanitize_text_field( wp_unslash( $_GET['qim_key'] ) ) );
+		$this->maybe_handle_customer_note( $quote_id, $has_key );
+
+		$customer_notes = get_post_meta( $quote_id, '_qim_customer_notes', true );
+		$customer_notes = is_array( $customer_notes ) ? $customer_notes : array();
 		?>
 		<div class="qim-document">
 			<header class="qim-doc-header">
@@ -208,6 +292,30 @@ class QIM_Frontend {
 					<?php echo wpautop( wp_kses_post( $notes ) ); ?>
 				</div>
 			<?php endif; ?>
+
+			<?php if ( ! empty( $customer_notes ) ) : ?>
+				<div class="qim-customer-notes" style="margin-top:24px;">
+					<h3><?php esc_html_e( 'Your Notes', 'quote-invoice-manager' ); ?></h3>
+					<?php foreach ( $customer_notes as $cnote ) : ?>
+						<div style="border-left:3px solid #2271b1;background:#f6f7f7;padding:8px 12px;margin-bottom:8px;">
+							<?php echo esc_html( $cnote['text'] ?? '' ); ?>
+							<?php if ( ! empty( $cnote['time'] ) ) : ?>
+								<div style="color:#666;font-size:12px;"><?php echo esc_html( $cnote['time'] ); ?></div>
+							<?php endif; ?>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
+			<div class="qim-customer-note-form" style="margin-top:24px;">
+				<h3><?php esc_html_e( 'Questions or changes?', 'quote-invoice-manager' ); ?></h3>
+				<p><?php esc_html_e( 'Leave a note for us — we will see it on your quote.', 'quote-invoice-manager' ); ?></p>
+				<form method="post" action="">
+					<?php wp_nonce_field( 'qim_customer_note_' . $quote_id, 'qim_note_nonce' ); ?>
+					<textarea name="qim_customer_note" rows="3" style="width:100%;max-width:600px;padding:8px;" placeholder="<?php esc_attr_e( 'Type your message…', 'quote-invoice-manager' ); ?>"></textarea>
+					<p><button type="submit" class="qim-btn" style="padding:8px 20px;cursor:pointer;"><?php esc_html_e( 'Send Note', 'quote-invoice-manager' ); ?></button></p>
+				</form>
+			</div>
 
 			<div class="qim-actions" style="margin-top:24px;">
 				<?php if ( QIM_Quote::is_approvable( $quote_id ) ) : ?>
@@ -342,7 +450,7 @@ class QIM_Frontend {
 		if ( ! wp_verify_nonce( sanitize_key( $_POST['qim_nonce'] ), 'qim_client_action' ) ) {
 			return;
 		}
-		if ( ! current_user_can( 'read' ) || ! QIM_Quote::is_approvable( $quote_id ) ) {
+		if ( ! QIM_Quote::is_approvable( $quote_id ) ) {
 			return;
 		}
 
@@ -356,5 +464,40 @@ class QIM_Frontend {
 
 		wp_safe_redirect( remove_query_arg( array( 'qim_action', 'quote_id', '_wpnonce' ) ) );
 		exit;
+	}
+
+	/**
+	 * Handle the customer notes form (token or nonce protected).
+	 *
+	 * @param int  $quote_id Quote ID.
+	 * @param bool $has_key  Whether the request carries a valid access token.
+	 */
+	private function maybe_handle_customer_note( $quote_id, $has_key ) {
+		if ( ! isset( $_POST['qim_customer_note'], $_POST['qim_note_nonce'] ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_key( $_POST['qim_note_nonce'] ), 'qim_customer_note_' . $quote_id ) ) {
+			return;
+		}
+		if ( ! $has_key && ! QIM_Emails::is_valid_key( $quote_id, isset( $_GET['qim_key'] ) ? sanitize_text_field( wp_unslash( $_GET['qim_key'] ) ) : '' ) ) {
+			// Without a valid token, only logged-in users may post notes.
+			if ( ! is_user_logged_in() ) {
+				return;
+			}
+		}
+
+		$note = sanitize_textarea_field( wp_unslash( $_POST['qim_customer_note'] ) );
+		if ( '' === trim( $note ) ) {
+			return;
+		}
+
+		$notes        = get_post_meta( $quote_id, '_qim_customer_notes', true );
+		$notes        = is_array( $notes ) ? $notes : array();
+		$notes[]      = array(
+			'time'  => current_time( 'mysql' ),
+			'text'  => $note,
+			'email' => get_post_meta( $quote_id, '_qim_client_email', true ),
+		);
+		update_post_meta( $quote_id, '_qim_customer_notes', $notes );
 	}
 }

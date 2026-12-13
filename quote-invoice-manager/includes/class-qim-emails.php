@@ -1,0 +1,292 @@
+<?php
+/**
+ * Customer emails: secure quote links, approve/decline, invoice + pay link.
+ *
+ * @package QIM
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Sends customer emails for the quote lifecycle.
+ */
+class QIM_Emails {
+
+	public function __construct() {
+		// Quote published → email customer with secure approve/decline link.
+		add_action( 'transition_post_status', array( $this, 'maybe_send_on_publish' ), 10, 3 );
+
+		// Quote approved (via page or email link) → generate invoice + email it.
+		add_action( 'qim_quote_approved', array( $this, 'on_quote_approved' ), 10, 1 );
+	}
+
+	/**
+	 * Send the quote email the first time a quote is published and has a client email.
+	 *
+	 * @param string  $new_status New post status.
+	 * @param string  $old_status Old post status.
+	 * @param WP_Post $post       Post object.
+	 */
+	public function maybe_send_on_publish( $new_status, $old_status, $post ) {
+		if ( QIM_Quote::POST_TYPE !== $post->post_type || 'publish' !== $new_status || 'publish' === $old_status ) {
+			return;
+		}
+
+		$email = get_post_meta( $post->ID, '_qim_client_email', true );
+		if ( ! is_email( $email ) ) {
+			return;
+		}
+
+		$flags = (array) qim()->settings->get( 'emails', array() );
+		if ( empty( $flags['quote_created'] ) ) {
+			return;
+		}
+
+		$this->send_quote_email( $post->ID );
+	}
+
+	/**
+	 * Secure link for a quote or invoice: permalink + secret access token.
+	 *
+	 * The token is stored in post meta; anyone holding the full URL can view
+	 * the document, so it acts as the client's credential.
+	 *
+	 * @param int $post_id Quote or invoice ID.
+	 * @return string
+	 */
+	public static function secure_link( $post_id ) {
+		return add_query_arg( 'qim_key', self::token_for( $post_id ), get_permalink( $post_id ) );
+	}
+
+	/**
+	 * Validate a qim_key token against a quote or invoice.
+	 *
+	 * @param int    $post_id Quote or invoice ID.
+	 * @param string $key     Token from the query string.
+	 * @return bool
+	 */
+	public static function is_valid_key( $post_id, $key ) {
+		$token = get_post_meta( $post_id, '_qim_access_token', true );
+		return $token && is_string( $key ) && hash_equals( $token, $key );
+	}
+
+	/**
+	 * Get (or lazily create) the access token for a quote or invoice.
+	 *
+	 * @param int $post_id Quote or invoice ID.
+	 * @return string
+	 */
+	private static function token_for( $post_id ) {
+		$token = get_post_meta( $post_id, '_qim_access_token', true );
+		if ( ! $token ) {
+			$token           = substr( wp_hash( 'qim_access_' . $post_id . '|' . wp_generate_password( 16, false, false ), 'nonce' ), 0, 32 );
+			update_post_meta( $post_id, '_qim_access_token', $token );
+		}
+		return $token;
+	}
+
+	/**
+	 * Build a one-click action URL (approve/decline) for a quote.
+	 *
+	 * @param int    $quote_id Quote ID.
+	 * @param string $action   'approve'|'decline'.
+	 * @return string
+	 */
+	public static function action_url( $quote_id, $action ) {
+		return add_query_arg(
+			array(
+				'qim_key'    => self::token_for( $quote_id ),
+				'qim_action' => sanitize_key( $action ),
+				'_wpnonce'   => wp_create_nonce( 'qim_client_action_' . $quote_id ),
+			),
+			get_permalink( $quote_id )
+		);
+	}
+
+	/**
+	 * Compose and send the quote email.
+	 *
+	 * @param int $quote_id Quote ID.
+	 * @return bool Whether the mail was attempted.
+	 */
+	public function send_quote_email( $quote_id ) {
+		$email = get_post_meta( $quote_id, '_qim_client_email', true );
+		if ( ! is_email( $email ) ) {
+			return false;
+		}
+
+		$settings = qim()->settings;
+		$client   = get_post_meta( $quote_id, '_qim_client_name', true );
+		$client   = $client ? $client : __( 'there', 'quote-invoice-manager' );
+		$totals   = QIM_Quote::get_totals( $quote_id );
+		$number   = get_post_meta( $quote_id, '_qim_number', true );
+
+		$url     = self::secure_link( $quote_id );
+		$approve = self::action_url( $quote_id, 'approve' );
+		$decline = self::action_url( $quote_id, 'decline' );
+
+		$subject = sprintf(
+			/* translators: %s: quote number */
+			__( 'Your quote %s is ready for review', 'quote-invoice-manager' ),
+			$number
+		);
+
+		$lines = array();
+		foreach ( QIM_Quote::get_items( $quote_id ) as $item ) {
+			$item = is_array( $item ) ? $item : array();
+			$desc = isset( $item['description'] ) ? (string) $item['description'] : '';
+			$qty  = isset( $item['qty'] ) ? (float) $item['qty'] : 0;
+			$prc  = isset( $item['price'] ) ? (float) $item['price'] : 0;
+			$lines[] = sprintf(
+				'%1$s &times; %2$s = %3$s',
+				esc_html( $desc ),
+				esc_html( $qty ),
+				self::price_html( $qty * $prc )
+			);
+		}
+
+		$business = $settings->get( 'business_name', get_bloginfo( 'name' ) );
+
+		$html  = '<div style="font-family:sans-serif;max-width:600px;margin:0 auto;">';
+		$html .= '<h2>' . esc_html( sprintf( __( 'Quote %s', 'quote-invoice-manager' ), $number ) ) . '</h2>';
+		$html .= '<p>' . esc_html( sprintf( __( 'Hello %s,', 'quote-invoice-manager' ), $client ) ) . '</p>';
+		$html .= '<p>' . esc_html__( 'Thank you for your enquiry. Please review your quote below.', 'quote-invoice-manager' ) . '</p>';
+
+		if ( $lines ) {
+			$html .= '<table cellpadding="6" style="border-collapse:collapse;width:100%;">';
+			foreach ( $lines as $line ) {
+				$html .= '<tr><td style="border-bottom:1px solid #eee;">' . $line . '</td></tr>';
+			}
+			$html .= '<tr><td style="text-align:right;"><strong>' . esc_html__( 'Total:', 'quote-invoice-manager' ) . '</strong> ' . self::price_html( $totals['total'] ) . '</td></tr>';
+			$html .= '</table>';
+		}
+
+		$html .= '<p style="margin:24px 0;">';
+		$html .= '<a href="' . esc_url( $approve ) . '" style="display:inline-block;background:#008a20;color:#fff;padding:12px 28px;text-decoration:none;border-radius:4px;font-weight:bold;">' . esc_html__( 'Accept Quote', 'quote-invoice-manager' ) . '</a>&nbsp;&nbsp;';
+		$html .= '<a href="' . esc_url( $decline ) . '" style="display:inline-block;background:#a00;color:#fff;padding:12px 28px;text-decoration:none;border-radius:4px;font-weight:bold;">' . esc_html__( 'Decline', 'quote-invoice-manager' ) . '</a>';
+		$html .= '</p>';
+
+		$html .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'View the full quote online', 'quote-invoice-manager' ) . '</a></p>';
+
+		$notes = get_post_meta( $quote_id, '_qim_notes', true );
+		if ( $notes ) {
+			$html .= '<h3>' . esc_html__( 'Notes & Terms', 'quote-invoice-manager' ) . '</h3><p>' . wp_kses_post( wpautop( $notes ) ) . '</p>';
+		}
+
+		$html .= '<p style="color:#666;font-size:12px;">' . esc_html( $business ) . '</p>';
+		$html .= '</div>';
+
+		return $this->send( $email, $subject, $html );
+	}
+
+	/**
+	 * On quote approval: create the invoice, its WooCommerce order, and email
+	 * the customer the payment link.
+	 *
+	 * @param int $quote_id Quote ID.
+	 */
+	public function on_quote_approved( $quote_id ) {
+		$existing = get_posts(
+			array(
+				'post_type'      => QIM_Invoice::POST_TYPE,
+				'posts_per_page' => 1,
+				'meta_key'       => '_qim_quote_id',
+				'meta_value'     => $quote_id,
+				'fields'         => 'ids',
+			)
+		);
+		if ( ! empty( $existing ) ) {
+			return;
+		}
+
+		$invoice_id = QIM_Invoice::create_from_quote( $quote_id );
+		if ( is_wp_error( $invoice_id ) ) {
+			return;
+		}
+
+		$this->send_invoice_email( $invoice_id );
+	}
+
+	/**
+	 * Compose and send the invoice email with the WooCommerce pay link.
+	 *
+	 * @param int $invoice_id Invoice ID.
+	 * @return bool Whether the mail was attempted.
+	 */
+	public function send_invoice_email( $invoice_id ) {
+		$email = get_post_meta( $invoice_id, '_qim_client_email', true );
+		if ( ! is_email( $email ) ) {
+			return false;
+		}
+
+		$settings = qim()->settings;
+		$number   = get_post_meta( $invoice_id, '_qim_number', true );
+		$totals   = QIM_Invoice::get_totals( $invoice_id );
+		$client   = get_post_meta( $invoice_id, '_qim_client_name', true );
+		$client   = $client ? $client : __( 'there', 'quote-invoice-manager' );
+		$pay_url  = QIM_Invoice::get_pay_url( $invoice_id );
+		$due      = get_post_meta( $invoice_id, '_qim_due_date', true );
+
+		$subject = sprintf(
+			/* translators: %s: invoice number */
+			__( 'Invoice %s — payment details', 'quote-invoice-manager' ),
+			$number
+		);
+
+		$business = $settings->get( 'business_name', get_bloginfo( 'name' ) );
+
+		$html  = '<div style="font-family:sans-serif;max-width:600px;margin:0 auto;">';
+		$html .= '<h2>' . esc_html( sprintf( __( 'Invoice %s', 'quote-invoice-manager' ), $number ) ) . '</h2>';
+		$html .= '<p>' . esc_html( sprintf( __( 'Hello %s,', 'quote-invoice-manager' ), $client ) ) . '</p>';
+		$html .= '<p>' . esc_html__( 'Your quote has been accepted — thank you! Your invoice is now available for payment.', 'quote-invoice-manager' ) . '</p>';
+		$html .= '<p><strong>' . esc_html__( 'Amount due:', 'quote-invoice-manager' ) . '</strong> ' . self::price_html( $totals['total'] ) . '</p>';
+
+		if ( $due ) {
+			$html .= '<p>' . esc_html( sprintf( __( 'Due by %s', 'quote-invoice-manager' ), $due ) ) . '</p>';
+		}
+
+		$html .= '<p style="margin:24px 0;"><a href="' . esc_url( $pay_url ) . '" style="display:inline-block;background:#7f54b3;color:#fff;padding:12px 28px;text-decoration:none;border-radius:4px;font-weight:bold;">' . esc_html__( 'Pay Securely Now', 'quote-invoice-manager' ) . '</a></p>';
+		$html .= '<p><a href="' . esc_url( self::secure_link( $invoice_id ) ) . '">' . esc_html__( 'View the invoice online', 'quote-invoice-manager' ) . '</a></p>';
+		$html .= '<p style="color:#666;font-size:12px;">' . esc_html( $business ) . '</p>';
+		$html .= '</div>';
+
+		return $this->send( $email, $subject, $html );
+	}
+
+	/**
+	 * price() returns HTML (wc_price); keep only safe markup for email clients.
+	 *
+	 * @param float $amount Amount.
+	 * @return string
+	 */
+	private static function price_html( $amount ) {
+		return wp_kses(
+			price( $amount ),
+			array(
+				'span' => array(
+					'class'     => array(),
+					'translate' => array(),
+					'dir'       => array(),
+				),
+				'bdi'  => array(),
+			)
+		);
+	}
+
+	/**
+	 * Low-level mailer.
+	 *
+	 * @param string $to      Recipient email.
+	 * @param string $subject Subject line.
+	 * @param string $html    HTML body.
+	 * @return bool
+	 */
+	private function send( $to, $subject, $html ) {
+		$headers = array(
+			'Content-Type: text/html; charset=UTF-8',
+			'Reply-To: ' . sanitize_email( qim()->settings->get( 'business_email', get_option( 'admin_email' ) ) ),
+		);
+
+		return wp_mail( $to, $subject, $html, $headers );
+	}
+}
