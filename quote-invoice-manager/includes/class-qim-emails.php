@@ -385,7 +385,9 @@ class QIM_Emails {
 		$totals   = QIM_Invoice::get_totals( $invoice_id );
 		$client   = get_post_meta( $invoice_id, '_qim_client_name', true );
 		$client   = $client ? $client : __( 'there', 'quote-invoice-manager' );
-		$pay_url  = QIM_Invoice::get_pay_url( $invoice_id );
+		// false: only a real WooCommerce checkout URL may go out by email — never
+		// the invoice permalink, which the portal gates behind login/registration.
+		$pay_url  = QIM_Invoice::get_pay_url( $invoice_id, false );
 		$due      = get_post_meta( $invoice_id, '_qim_due_date', true );
 
 		$subject = sprintf(

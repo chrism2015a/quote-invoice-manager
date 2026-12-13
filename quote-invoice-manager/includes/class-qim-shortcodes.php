@@ -226,23 +226,29 @@ class QIM_Shortcodes {
 				</tfoot>
 			</table>
 
+			<?php
+			// Never fall back to the invoice permalink: a pay URL that redirects
+			// to the portal register form is worse than no button.
+			$pay_url = '';
+			if ( QIM_Invoice::has_payable_order( $invoice_id ) ) {
+				$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+			} elseif ( qim()->woocommerce->is_active() ) {
+				$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+				if ( ! is_wp_error( $created ) ) {
+					$pay_url = QIM_Invoice::get_pay_url( $invoice_id, false );
+				}
+			}
+			?>
 			<?php if ( QIM_Invoice::STATUS_UNPAID === $status ) : ?>
 				<p>
-					<?php if ( QIM_Invoice::has_payable_order( $invoice_id ) ) : ?>
-						<a class="qim-btn qim-btn--pay" href="<?php echo esc_url( QIM_Invoice::get_pay_url( $invoice_id ) ); ?>">
+					<?php if ( $pay_url ) : ?>
+						<a class="qim-btn qim-btn--pay" href="<?php echo esc_url( $pay_url ); ?>">
 							<?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?>
 						</a>
 					<?php else : ?>
-						<?php $order_id = qim()->woocommerce->create_order_for_invoice( $invoice_id ); ?>
-						<?php if ( ! is_wp_error( $order_id ) ) : ?>
-							<a class="qim-btn qim-btn--pay" href="<?php echo esc_url( QIM_Invoice::get_pay_url( $invoice_id ) ); ?>">
-								<?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?>
-							</a>
-						<?php else : ?>
-							<span class="qim-btn qim-btn--pay qim-btn--disabled" style="opacity:0.5;cursor:not-allowed;" title="<?php echo esc_attr( $order_id->get_error_message() ); ?>">
-								<?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?>
-							</span>
-						<?php endif; ?>
+						<span class="qim-btn qim-btn--pay qim-btn--disabled" style="opacity:0.5;cursor:not-allowed;" title="<?php esc_attr_e( 'No payment order is available for this invoice yet.', 'quote-invoice-manager' ); ?>">
+							<?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?>
+						</span>
 					<?php endif; ?>
 				</p>
 			<?php else : ?>

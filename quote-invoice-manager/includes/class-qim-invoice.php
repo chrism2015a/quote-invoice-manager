@@ -159,10 +159,18 @@ class QIM_Invoice {
 	/**
 	 * Payment URL for an invoice (WooCommerce order pay link when available).
 	 *
-	 * @param int $invoice_id Invoice ID.
+	 * @param int  $invoice_id              Invoice ID.
+	 * @param bool $allow_permalink_fallback Whether to return the invoice
+	 *                                       permalink when no live payment order
+	 *                                       exists. Default true for backward
+	 *                                       compatibility; the portal and the
+	 *                                       customer-facing Pay buttons pass
+	 *                                       false so they never emit a URL that
+	 *                                       silently redirects to the portal
+	 *                                       register form.
 	 * @return string
 	 */
-	public static function get_pay_url( $invoice_id ) {
+	public static function get_pay_url( $invoice_id, $allow_permalink_fallback = true ) {
 		$order_id = (int) get_post_meta( $invoice_id, '_qim_order_id', true );
 
 		// Repair invoices created before the order existed (e.g. when order
@@ -175,17 +183,21 @@ class QIM_Invoice {
 		}
 
 		if ( ! $order_id || ! function_exists( 'wc_get_order' ) ) {
-			return get_permalink( $invoice_id );
+			return $allow_permalink_fallback ? get_permalink( $invoice_id ) : '';
 		}
 
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
-			return get_permalink( $invoice_id );
+			return $allow_permalink_fallback ? get_permalink( $invoice_id ) : '';
+		}
+
+		if ( in_array( $order->get_status(), array( 'refunded', 'cancelled', 'failed' ), true ) ) {
+			return $allow_permalink_fallback ? get_permalink( $invoice_id ) : '';
 		}
 
 		$pay_url = $order->get_checkout_payment_url();
 		if ( ! $pay_url || '' === $pay_url ) {
-			return get_permalink( $invoice_id );
+			return $allow_permalink_fallback ? get_permalink( $invoice_id ) : '';
 		}
 
 		return $pay_url;
@@ -198,11 +210,6 @@ class QIM_Invoice {
 	 * @return bool
 	 */
 	public static function has_payable_order( $invoice_id ) {
-		$order_id = (int) get_post_meta( $invoice_id, '_qim_order_id', true );
-		if ( ! $order_id || ! function_exists( 'wc_get_order' ) ) {
-			return false;
-		}
-		$order = wc_get_order( $order_id );
-		return $order instanceof WC_Order && ! in_array( $order->get_status(), array( 'refunded', 'cancelled', 'failed' ), true );
+		return '' !== self::get_pay_url( $invoice_id, false );
 	}
 }

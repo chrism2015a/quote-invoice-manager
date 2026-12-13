@@ -254,6 +254,9 @@ class QIM_Portal {
 
 		wp_set_current_user( $user->ID );
 		wp_set_auth_cookie( $user->ID, true );
+		// Claim documents addressed to this email that predate the account, so the
+		// portal list (which queries _qim_user_id) shows them immediately.
+		$this->link_documents_to_user( $user->ID, $user->user_email );
 		$this->set_portal_notice( __( 'Welcome back!', 'quote-invoice-manager' ) );
 		$this->portal_redirect( $redirect ? $redirect : $this->portal_url( 'portal' ) );
 	}
@@ -536,8 +539,10 @@ class QIM_Portal {
 						$status  = QIM_Quote::POST_TYPE === $post_type
 							? QIM_Quote::get_status( $post->ID )
 							: QIM_Invoice::get_status( $post->ID );
+						// false: never fall back to the invoice permalink — a pay link
+						// that redirects to the portal register form is the bug we fixed.
 						$pay_url = QIM_Invoice::POST_TYPE === $post_type && QIM_Invoice::has_payable_order( $post->ID )
-							? QIM_Invoice::get_pay_url( $post->ID )
+							? QIM_Invoice::get_pay_url( $post->ID, false )
 							: '';
 						?>
 						<tr>

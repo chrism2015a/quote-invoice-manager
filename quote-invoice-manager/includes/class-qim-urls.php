@@ -138,6 +138,14 @@ class QIM_Urls {
 			return $wp;
 		}
 
+		// Never intercept WooCommerce order-pay requests (?key=wc_order_...). A
+		// stale pay URL that still points at a document URL must reach the
+		// document so the gated Pay button/order-pay flow can serve it instead
+		// of being swallowed by the portal router.
+		if ( isset( $_GET['key'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return $wp;
+		}
+
 		list( $kind, $uid ) = $parts;
 		if ( 'quotes' === $kind ) {
 			$post_type = QIM_Quote::POST_TYPE;

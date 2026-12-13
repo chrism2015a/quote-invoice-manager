@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.6
+Stable tag: 0.7.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,11 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.7 =
+* Fix: the invoice "Pay Now" button could send the customer to the portal registration page instead of the WooCommerce checkout — the pay URL silently fell back to the invoice permalink (which the portal gates behind login/registration) when no live payment order existed. The permalink fallback is now opt-in and every customer-facing pay link (portal list, invoice page, [qim_invoice] shortcode, emails, admin payment link) suppresses it.
+* Fix: refunded/cancelled/failed payment orders no longer count as payable, so a stale Pay link can no longer point at a dead checkout.
+* Fix: logging in through the portal now claims documents addressed to the account's email (previously only registration did), so existing invoices and their Pay links appear immediately after login.
 
 = 0.7.6 =
 * Fix: fatal "Call to undefined function user_exists()" when submitting the portal registration form — user_exists() is not a WordPress function; the existing-email check now uses get_user_by( 'email', ... ) only.

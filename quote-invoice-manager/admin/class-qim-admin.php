@@ -425,7 +425,7 @@ class QIM_Admin {
 			<p>
 				<?php esc_html_e( 'WooCommerce order:', 'quote-invoice-manager' ); ?>
 				<a href="<?php echo esc_url( get_edit_post_link( $order_id ) ); ?>">#<?php echo esc_html( $order_id ); ?></a><br/>
-				<a href="<?php echo esc_url( QIM_Invoice::get_pay_url( $post->ID ) ); ?>" target="_blank"><?php esc_html_e( 'Payment link', 'quote-invoice-manager' ); ?></a>
+				<a href="<?php echo esc_url( QIM_Invoice::get_pay_url( $post->ID, false ) ); ?>" target="_blank"><?php esc_html_e( 'Payment link', 'quote-invoice-manager' ); ?></a>
 			</p>
 		<?php endif; ?>
 		<?php if ( $quote_id ) : ?>
