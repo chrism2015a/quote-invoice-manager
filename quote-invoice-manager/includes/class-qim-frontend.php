@@ -41,6 +41,37 @@ class QIM_Frontend {
 	}
 
 	/**
+	 * Normalise a single line item so malformed data can never abort the page.
+	 *
+	 * @param mixed $item Raw item from post meta.
+	 * @return array{description:string,qty:float,price:float}
+	 */
+	private function normalise_item( $item ) {
+		$item = is_array( $item ) ? $item : array();
+		return array(
+			'description' => isset( $item['description'] ) ? (string) $item['description'] : '',
+			'qty'         => isset( $item['qty'] ) ? (float) $item['qty'] : 1.0,
+			'price'       => isset( $item['price'] ) ? (float) $item['price'] : 0.0,
+		);
+	}
+
+	/**
+	 * Ensure totals array always has every key.
+	 *
+	 * @param mixed $totals Raw totals.
+	 * @return array
+	 */
+	private function normalise_totals( $totals ) {
+		$totals = is_array( $totals ) ? $totals : array();
+		return array(
+			'subtotal' => isset( $totals['subtotal'] ) ? (float) $totals['subtotal'] : 0.0,
+			'discount' => isset( $totals['discount'] ) ? (float) $totals['discount'] : 0.0,
+			'tax'      => isset( $totals['tax'] ) ? (float) $totals['tax'] : 0.0,
+			'total'    => isset( $totals['total'] ) ? (float) $totals['total'] : 0.0,
+		);
+	}
+
+	/**
 	 * Output the document inside the active theme (header/footer preserved).
 	 *
 	 * @param string  $type 'quote'|'invoice'.
@@ -95,8 +126,8 @@ class QIM_Frontend {
 	 */
 	private function render_quote( $quote, $title = '' ) {
 		$quote_id = $quote->ID;
-		$items    = QIM_Quote::get_items( $quote_id );
-		$totals   = QIM_Quote::get_totals( $quote_id );
+		$items    = array_map( array( $this, 'normalise_item' ), QIM_Quote::get_items( $quote_id ) );
+		$totals   = $this->normalise_totals( QIM_Quote::get_totals( $quote_id ) );
 		$status   = QIM_Quote::get_status( $quote_id );
 		$client   = get_post_meta( $quote_id, '_qim_client_name', true );
 		$notes    = get_post_meta( $quote_id, '_qim_notes', true );
@@ -216,8 +247,8 @@ class QIM_Frontend {
 	private function render_invoice( $invoice, $title = '' ) {
 		$invoice_id = $invoice->ID;
 		$items      = get_post_meta( $invoice_id, '_qim_items', true );
-		$items      = is_array( $items ) ? $items : array();
-		$totals     = QIM_Invoice::get_totals( $invoice_id );
+		$items      = is_array( $items ) ? array_map( array( $this, 'normalise_item' ), $items ) : array();
+		$totals     = $this->normalise_totals( QIM_Invoice::get_totals( $invoice_id ) );
 		$status     = QIM_Invoice::get_status( $invoice_id );
 		$client     = get_post_meta( $invoice_id, '_qim_client_name', true );
 		$number     = get_post_meta( $invoice_id, '_qim_number', true );
