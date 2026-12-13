@@ -172,31 +172,31 @@ class QIM_Frontend {
 							<tr>
 								<td style="border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( $item['description'] ); ?></td>
 								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( $item['qty'] ); ?></td>
-								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( price( $item['price'] ) ); ?></td>
-								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( price( $item['qty'] * $item['price'] ) ); ?></td>
+								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo price( $item['price'] ); ?></td>
+								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo price( $item['qty'] * $item['price'] ); ?></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
 					<tfoot>
 						<tr>
 							<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Subtotal', 'quote-invoice-manager' ); ?></td>
-							<td style="text-align:right;padding:8px;"><?php echo esc_html( price( $totals['subtotal'] ) ); ?></td>
+							<td style="text-align:right;padding:8px;"><?php echo price( $totals['subtotal'] ); ?></td>
 						</tr>
 						<?php if ( $totals['discount'] > 0 ) : ?>
 							<tr>
 								<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Discount', 'quote-invoice-manager' ); ?></td>
-								<td style="text-align:right;padding:8px;">-<?php echo esc_html( price( $totals['discount'] ) ); ?></td>
+								<td style="text-align:right;padding:8px;">-<?php echo price( $totals['discount'] ); ?></td>
 							</tr>
 						<?php endif; ?>
 						<?php if ( $totals['tax'] > 0 ) : ?>
 							<tr>
 								<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Tax', 'quote-invoice-manager' ); ?></td>
-								<td style="text-align:right;padding:8px;"><?php echo esc_html( price( $totals['tax'] ) ); ?></td>
+								<td style="text-align:right;padding:8px;"><?php echo price( $totals['tax'] ); ?></td>
 							</tr>
 						<?php endif; ?>
 						<tr>
 							<td colspan="3" style="text-align:right;padding:8px;"><strong><?php esc_html_e( 'Total', 'quote-invoice-manager' ); ?></strong></td>
-							<td style="text-align:right;padding:8px;"><strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong></td>
+							<td style="text-align:right;padding:8px;"><strong><?php echo price( $totals['total'] ); ?></strong></td>
 						</tr>
 					</tfoot>
 				</table>
@@ -285,31 +285,31 @@ class QIM_Frontend {
 							<tr>
 								<td style="border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( $item['description'] ); ?></td>
 								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( $item['qty'] ); ?></td>
-								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( price( $item['price'] ) ); ?></td>
-								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( price( $item['qty'] * $item['price'] ) ); ?></td>
+								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo price( $item['price'] ); ?></td>
+								<td style="text-align:right;border-bottom:1px solid #eee;padding:8px;"><?php echo price( $item['qty'] * $item['price'] ); ?></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
 					<tfoot>
 						<tr>
 							<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Subtotal', 'quote-invoice-manager' ); ?></td>
-							<td style="text-align:right;padding:8px;"><?php echo esc_html( price( $totals['subtotal'] ) ); ?></td>
+							<td style="text-align:right;padding:8px;"><?php echo price( $totals['subtotal'] ); ?></td>
 						</tr>
 						<?php if ( $totals['discount'] > 0 ) : ?>
 							<tr>
 								<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Discount', 'quote-invoice-manager' ); ?></td>
-								<td style="text-align:right;padding:8px;">-<?php echo esc_html( price( $totals['discount'] ) ); ?></td>
+								<td style="text-align:right;padding:8px;">-<?php echo price( $totals['discount'] ); ?></td>
 							</tr>
 						<?php endif; ?>
 						<?php if ( $totals['tax'] > 0 ) : ?>
 							<tr>
 								<td colspan="3" style="text-align:right;padding:8px;"><?php esc_html_e( 'Tax', 'quote-invoice-manager' ); ?></td>
-								<td style="text-align:right;padding:8px;"><?php echo esc_html( price( $totals['tax'] ) ); ?></td>
+								<td style="text-align:right;padding:8px;"><?php echo price( $totals['tax'] ); ?></td>
 							</tr>
 						<?php endif; ?>
 						<tr>
 							<td colspan="3" style="text-align:right;padding:8px;"><strong><?php esc_html_e( 'Total', 'quote-invoice-manager' ); ?></strong></td>
-							<td style="text-align:right;padding:8px;"><strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong></td>
+							<td style="text-align:right;padding:8px;"><strong><?php echo price( $totals['total'] ); ?></strong></td>
 						</tr>
 					</tfoot>
 				</table>

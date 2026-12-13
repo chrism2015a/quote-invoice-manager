@@ -100,7 +100,7 @@ class QIM_Shortcodes {
 				echo '<tr>';
 				echo '<td>' . esc_html( get_post_meta( $quote->ID, '_qim_number', true ) ) . '</td>';
 				echo '<td><a href="' . esc_url( add_query_arg( array( 'quote' => $quote->ID ), get_permalink( qim_quotes_page_id() ) ) ) . '">' . esc_html( $quote->post_title ) . '</a></td>';
-				echo '<td>' . esc_html( price( $totals['total'] ) ) . '</td>';
+				echo '<td>' . price( $totals['total'] ) . '</td>';
 				echo '<td>' . QIM_Quote::status_badge( $quote->ID ) . '</td>';
 				echo '<td><a class="qim-btn" href="' . esc_url( add_query_arg( array( 'quote' => $quote->ID ), get_permalink( qim_quotes_page_id() ) ) ) . '">' . esc_html__( 'View', 'quote-invoice-manager' ) . '</a></td>';
 				echo '</tr>';
@@ -150,20 +150,20 @@ class QIM_Shortcodes {
 						<tr>
 							<td><?php echo esc_html( $item['description'] ); ?></td>
 							<td><?php echo esc_html( $item['qty'] ); ?></td>
-							<td><?php echo esc_html( price( $item['price'] ) ); ?></td>
-							<td><?php echo esc_html( price( $item['qty'] * $item['price'] ) ); ?></td>
+							<td><?php echo price( $item['price'] ); ?></td>
+							<td><?php echo price( $item['qty'] * $item['price'] ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
 				<tfoot>
-					<tr><td colspan="3"><?php esc_html_e( 'Subtotal', 'quote-invoice-manager' ); ?></td><td><?php echo esc_html( price( $totals['subtotal'] ) ); ?></td></tr>
+					<tr><td colspan="3"><?php esc_html_e( 'Subtotal', 'quote-invoice-manager' ); ?></td><td><?php echo price( $totals['subtotal'] ); ?></td></tr>
 					<?php if ( $totals['discount'] > 0 ) : ?>
-						<tr><td colspan="3"><?php esc_html_e( 'Discount', 'quote-invoice-manager' ); ?></td><td>-<?php echo esc_html( price( $totals['discount'] ) ); ?></td></tr>
+						<tr><td colspan="3"><?php esc_html_e( 'Discount', 'quote-invoice-manager' ); ?></td><td>-<?php echo price( $totals['discount'] ); ?></td></tr>
 					<?php endif; ?>
 					<?php if ( $totals['tax'] > 0 ) : ?>
-						<tr><td colspan="3"><?php esc_html_e( 'Tax', 'quote-invoice-manager' ); ?></td><td><?php echo esc_html( price( $totals['tax'] ) ); ?></td></tr>
+						<tr><td colspan="3"><?php esc_html_e( 'Tax', 'quote-invoice-manager' ); ?></td><td><?php echo price( $totals['tax'] ); ?></td></tr>
 					<?php endif; ?>
-					<tr class="qim-total-row"><td colspan="3"><strong><?php esc_html_e( 'Total', 'quote-invoice-manager' ); ?></strong></td><td><strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong></td></tr>
+					<tr class="qim-total-row"><td colspan="3"><strong><?php esc_html_e( 'Total', 'quote-invoice-manager' ); ?></strong></td><td><strong><?php echo price( $totals['total'] ); ?></strong></td></tr>
 				</tfoot>
 			</table>
 
@@ -221,7 +221,7 @@ class QIM_Shortcodes {
 				<tfoot>
 					<tr class="qim-total-row">
 						<td><strong><?php esc_html_e( 'Amount Due', 'quote-invoice-manager' ); ?></strong></td>
-						<td><strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong></td>
+						<td><strong><?php echo price( $totals['total'] ); ?></strong></td>
 					</tr>
 				</tfoot>
 			</table>
