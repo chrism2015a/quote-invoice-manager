@@ -50,6 +50,18 @@ class QIM_Frontend {
 		status_header( 200 );
 		nocache_headers();
 
+		$title = trim( (string) $post->post_title );
+		if ( '' === $title ) {
+			$number     = get_post_meta( $post->ID, '_qim_number', true );
+			$label      = 'quote' === $type
+				? __( 'Quote', 'quote-invoice-manager' )
+				: __( 'Invoice', 'quote-invoice-manager' );
+			$title      = $number ? $number : $label;
+		}
+		add_filter( 'pre_get_document_title', static function () use ( $title ) {
+			return $title;
+		} );
+
 		get_header();
 
 		/** Fire so themes can hook in before the document body. */
@@ -57,9 +69,9 @@ class QIM_Frontend {
 
 		echo '<div class="qim-document-wrap" style="max-width:800px;margin:40px auto;padding:0 20px;">';
 		if ( 'quote' === $type ) {
-			$this->render_quote( $post );
+			$this->render_quote( $post, $title );
 		} else {
-			$this->render_invoice( $post );
+			$this->render_invoice( $post, $title );
 		}
 		echo '</div>';
 
@@ -79,8 +91,9 @@ class QIM_Frontend {
 	 * Quote document: details, items table, totals, approve/decline form.
 	 *
 	 * @param WP_Post $quote Quote post.
+	 * @param string  $title Display title (may differ from post_title when blank).
 	 */
-	private function render_quote( $quote ) {
+	private function render_quote( $quote, $title = '' ) {
 		$quote_id = $quote->ID;
 		$items    = QIM_Quote::get_items( $quote_id );
 		$totals   = QIM_Quote::get_totals( $quote_id );
@@ -95,7 +108,7 @@ class QIM_Frontend {
 		?>
 		<div class="qim-document">
 			<header class="qim-doc-header">
-				<h1><?php echo esc_html( $quote->post_title ); ?></h1>
+				<h1><?php echo esc_html( $title ); ?></h1>
 				<p class="qim-doc-meta">
 					<?php if ( $number ) : ?>
 						<strong><?php echo esc_html( $number ); ?></strong> &middot;
@@ -198,8 +211,9 @@ class QIM_Frontend {
 	 * Invoice document: details, items table, totals, pay button.
 	 *
 	 * @param WP_Post $invoice Invoice post.
+	 * @param string  $title Display title (may differ from post_title when blank).
 	 */
-	private function render_invoice( $invoice ) {
+	private function render_invoice( $invoice, $title = '' ) {
 		$invoice_id = $invoice->ID;
 		$items      = get_post_meta( $invoice_id, '_qim_items', true );
 		$items      = is_array( $items ) ? $items : array();
@@ -211,7 +225,7 @@ class QIM_Frontend {
 		?>
 		<div class="qim-document">
 			<header class="qim-doc-header">
-				<h1><?php echo esc_html( $invoice->post_title ); ?></h1>
+				<h1><?php echo esc_html( $title ); ?></h1>
 				<p class="qim-doc-meta">
 					<?php if ( $number ) : ?>
 						<strong><?php echo esc_html( $number ); ?></strong> &middot;
