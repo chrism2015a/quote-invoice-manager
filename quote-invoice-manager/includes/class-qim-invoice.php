@@ -164,6 +164,16 @@ class QIM_Invoice {
 	 */
 	public static function get_pay_url( $invoice_id ) {
 		$order_id = (int) get_post_meta( $invoice_id, '_qim_order_id', true );
+
+		// Repair invoices created before the order existed (e.g. when order
+		// creation fatalled on an older version) — lazily build the order now.
+		if ( ! $order_id && qim()->woocommerce->is_active() ) {
+			$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+			if ( ! is_wp_error( $created ) ) {
+				$order_id = (int) $created;
+			}
+		}
+
 		if ( ! $order_id || ! function_exists( 'wc_get_order' ) ) {
 			return get_permalink( $invoice_id );
 		}
@@ -173,16 +183,26 @@ class QIM_Invoice {
 			return get_permalink( $invoice_id );
 		}
 
-		// Never hand out WooCommerce's /checkout/order-pay/ link: on this site
-		// it redirects back to the invoice page (endpoint routing issue). Build
-		// the pay-for-order URL manually instead — same endpoint, explicit
-		// order id, and fall back to the invoice page if the endpoint is off.
 		$pay_url = $order->get_checkout_payment_url();
 		if ( ! $pay_url || '' === $pay_url ) {
 			return get_permalink( $invoice_id );
 		}
 
-		// get_checkout_payment_url() returns '' when the order is not payable.
 		return $pay_url;
+	}
+
+	/**
+	 * Whether an invoice has a live, payable WooCommerce order.
+	 *
+	 * @param int $invoice_id Invoice ID.
+	 * @return bool
+	 */
+	public static function has_payable_order( $invoice_id ) {
+		$order_id = (int) get_post_meta( $invoice_id, '_qim_order_id', true );
+		if ( ! $order_id || ! function_exists( 'wc_get_order' ) ) {
+			return false;
+		}
+		$order = wc_get_order( $order_id );
+		return $order instanceof WC_Order && ! in_array( $order->get_status(), array( 'refunded', 'cancelled', 'failed' ), true );
 	}
 }

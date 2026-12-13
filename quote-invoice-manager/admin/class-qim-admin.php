@@ -389,6 +389,11 @@ class QIM_Admin {
 		$status   = QIM_Invoice::get_status( $post->ID );
 		$order_id = (int) get_post_meta( $post->ID, '_qim_order_id', true );
 		$quote_id = (int) get_post_meta( $post->ID, '_qim_quote_id', true );
+
+		// Offer a repair button when the invoice is unpaid but has no order.
+		$needs_order = QIM_Invoice::STATUS_UNPAID === $status
+			&& qim()->woocommerce->is_active()
+			&& ! QIM_Invoice::has_payable_order( $post->ID );
 		?>
 		<p>
 			<label for="qim_inv_status"><strong><?php esc_html_e( 'Status', 'quote-invoice-manager' ); ?></strong></label><br/>
@@ -401,6 +406,15 @@ class QIM_Admin {
 		<p>
 			<span class="qim-badge qim-badge--<?php echo esc_attr( $status ); ?>"><?php echo esc_html( ucfirst( $status ) ); ?></span>
 		</p>
+		<?php if ( $needs_order ) : ?>
+			<p>
+				<em><?php esc_html_e( 'This invoice has no WooCommerce payment order yet (created before the order was linked).', 'quote-invoice-manager' ); ?></em><br/>
+				<?php wp_nonce_field( 'qim_create_order_' . $post->ID ); ?>
+				<button type="submit" name="qim_create_order" value="<?php echo esc_attr( $post->ID ); ?>" class="button">
+					<?php esc_html_e( 'Create Payment Order', 'quote-invoice-manager' ); ?>
+				</button>
+			</p>
+		<?php endif; ?>
 		<?php if ( $order_id ) : ?>
 			<p>
 				<?php esc_html_e( 'WooCommerce order:', 'quote-invoice-manager' ); ?>
@@ -688,6 +702,23 @@ class QIM_Admin {
 	 * ------------------------------------------------------------------ */
 
 	public function handle_post_actions() {
+		// Repair action: (re)create the WooCommerce order for an invoice that
+		// is missing one (e.g. created during the v0.4.1 fatal).
+		if ( isset( $_POST['qim_create_order'] ) ) {
+			$invoice_id = absint( $_POST['qim_create_order'] );
+			check_admin_referer( 'qim_create_order_' . $invoice_id );
+
+			if ( current_user_can( 'edit_post', $invoice_id ) ) {
+				$order_id = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+				if ( is_wp_error( $order_id ) ) {
+					QIM_Emails::record_error( 'Payment order creation failed: ' . $order_id->get_error_message() );
+				}
+			}
+
+			wp_safe_redirect( admin_url( 'post.php?post=' . $invoice_id . '&action=edit' ) );
+			exit;
+		}
+
 		if ( ! isset( $_POST['qim_generate_invoice'] ) ) {
 			return;
 		}
