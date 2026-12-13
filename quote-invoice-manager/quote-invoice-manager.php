@@ -3,7 +3,7 @@
  * Plugin Name:       Quote & Invoice Manager
  * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
  * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
- * Version:           0.2.0
+ * Version:           0.2.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            chrism2015a
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'QIM_VERSION', '0.2.0' );
+define( 'QIM_VERSION', '0.2.1' );
 define( 'QIM_FILE', __FILE__ );
 define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
@@ -77,6 +77,19 @@ final class QIM_Plugin {
 
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'init', array( $this, 'maybe_register_post_types' ), 5 );
+		// Quotes/invoices use our items UI instead of the WP editor.
+		add_action( 'init', array( $this, 'strip_editor_support' ), 20 );
+	}
+
+	/**
+	 * Remove the standard editor from quote/invoice post types so the
+	 * items meta box is the only editing surface.
+	 */
+	public function strip_editor_support() {
+		remove_post_type_support( QIM_Quote::POST_TYPE, 'editor' );
+		if ( post_type_exists( QIM_Invoice::POST_TYPE ) ) {
+			remove_post_type_support( QIM_Invoice::POST_TYPE, 'editor' );
+		}
 	}
 
 	public function load_textdomain() {

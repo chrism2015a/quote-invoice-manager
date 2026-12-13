@@ -24,6 +24,8 @@ class QIM_Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 
 		add_action( 'add_meta_boxes', array( $this, 'meta_boxes' ) );
+		add_action( 'admin_init', array( $this, 'remove_editor_support' ), 5 );
+		add_action( 'add_meta_boxes', array( $this, 'force_visible_metaboxes' ), 999 );
 		add_action( 'save_post_qim_quote', array( $this, 'save_quote_meta' ), 10, 2 );
 		add_action( 'save_post_qim_quote', array( $this, 'assign_number_on_create' ), 10, 2 );
 		add_action( 'save_post_qim_invoice', array( $this, 'save_invoice_meta' ), 10, 2 );
@@ -111,11 +113,61 @@ class QIM_Admin {
 	 * ------------------------------------------------------------------ */
 
 	public function meta_boxes() {
-		add_meta_box( 'qim_quote_details', __( 'Quote Details', 'quote-invoice-manager' ), array( $this, 'render_quote_metabox' ), 'qim_quote', 'normal', 'high' );
-		add_meta_box( 'qim_quote_actions', __( 'Workflow', 'quote-invoice-manager' ), array( $this, 'render_workflow_metabox' ), 'qim_quote', 'side' );
+		add_meta_box( 'qim_quote_items', __( 'Quote Items', 'quote-invoice-manager' ), array( $this, 'render_quote_metabox' ), 'qim_quote', 'normal', 'core' );
+		add_meta_box( 'qim_quote_actions', __( 'Workflow', 'quote-invoice-manager' ), array( $this, 'render_workflow_metabox' ), 'qim_quote', 'side', 'core' );
 
-		add_meta_box( 'qim_invoice_items', __( 'Invoice Items', 'quote-invoice-manager' ), array( $this, 'render_invoice_metabox' ), 'qim_invoice', 'normal', 'high' );
-		add_meta_box( 'qim_invoice_actions', __( 'Invoice', 'quote-invoice-manager' ), array( $this, 'render_invoice_side_metabox' ), 'qim_invoice', 'side' );
+		add_meta_box( 'qim_invoice_items', __( 'Invoice Items', 'quote-invoice-manager' ), array( $this, 'render_invoice_metabox' ), 'qim_invoice', 'normal', 'core' );
+		add_meta_box( 'qim_invoice_actions', __( 'Invoice', 'quote-invoice-manager' ), array( $this, 'render_invoice_side_metabox' ), 'qim_invoice', 'side', 'core' );
+	}
+
+	/**
+	 * Belt-and-braces: force the classic (non-block) editor off for quote
+	 * and invoice screens in case editor support was re-added elsewhere.
+	 */
+	public function remove_editor_support() {
+		add_filter(
+			'use_block_editor_for_post_type',
+			function ( $use, $post_type ) {
+				if ( in_array( $post_type, array( QIM_Quote::POST_TYPE, QIM_Invoice::POST_TYPE ), true ) ) {
+					return false;
+				}
+				return $use;
+			},
+			20,
+			2
+		);
+	}
+
+	/**
+	 * Force our meta boxes visible on quote/invoice screens, overriding any
+	 * user "hidden" state stored in Screen Options.
+	 */
+	public function force_visible_metaboxes() {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return;
+		}
+
+		$boxes = array(
+			'edit-qim_quote'     => array( 'qim_quote_items', 'qim_quote_actions' ),
+			'qim_quote'          => array( 'qim_quote_items', 'qim_quote_actions' ),
+			'edit-qim_invoice'   => array( 'qim_invoice_items', 'qim_invoice_actions' ),
+			'qim_invoice'        => array( 'qim_invoice_items', 'qim_invoice_actions' ),
+		);
+
+		if ( ! isset( $boxes[ $screen->id ] ) ) {
+			return;
+		}
+
+		foreach ( $boxes[ $screen->id ] as $box_id ) {
+			$hidden = get_user_meta( get_current_user_id(), 'hidden_meta_box_' . $box_id, true );
+			if ( $hidden ) {
+				delete_user_meta( get_current_user_id(), 'hidden_meta_box_' . $box_id );
+			}
+		}
 	}
 
 	public function render_quote_metabox( $post ) {

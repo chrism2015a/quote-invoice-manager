@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,10 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.2.1 =
+* Fix: the standard WordPress editor no longer appears on quote/invoice screens — the items table is now the main editing surface.
+* Fix: quote/invoice meta boxes are forced visible and cannot be accidentally hidden via Screen Options.
 
 = 0.2.0 =
 * New: add items from the WooCommerce catalogue (searchable picker) or as custom items, in both quotes and invoices.
