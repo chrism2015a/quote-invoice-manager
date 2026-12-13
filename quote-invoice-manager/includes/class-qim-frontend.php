@@ -360,11 +360,19 @@ class QIM_Frontend {
 		$status     = QIM_Invoice::get_status( $invoice_id );
 		$client     = get_post_meta( $invoice_id, '_qim_client_name', true );
 		$number     = get_post_meta( $invoice_id, '_qim_number', true );
-		// Read-only: never create orders during rendering (a fatal here
-		// truncated the page mid-render — seen live on INV-0002).
-		$pay_url    = QIM_Invoice::has_payable_order( $invoice_id )
-			? QIM_Invoice::get_pay_url( $invoice_id )
-			: '';
+		// Read-only for the common path: never create orders during rendering
+		// (a fatal here truncated the page mid-render — seen live on INV-0002).
+		// Only attempt order creation when the invoice is unpaid and has no
+		// order yet, and it is now guarded against throwables in v0.6.x.
+		$pay_url = '';
+		if ( QIM_Invoice::STATUS_UNPAID === QIM_Invoice::get_status( $invoice_id ) && ! QIM_Invoice::has_payable_order( $invoice_id ) && qim()->woocommerce->is_active() ) {
+			$created = qim()->woocommerce->create_order_for_invoice( $invoice_id );
+			if ( ! is_wp_error( $created ) ) {
+				$pay_url = QIM_Invoice::get_pay_url( $invoice_id );
+			}
+		} elseif ( QIM_Invoice::has_payable_order( $invoice_id ) ) {
+			$pay_url = QIM_Invoice::get_pay_url( $invoice_id );
+		}
 		?>
 		<div class="qim-document">
 			<header class="qim-doc-header">
