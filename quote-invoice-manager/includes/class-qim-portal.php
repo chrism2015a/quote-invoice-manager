@@ -105,11 +105,14 @@ class QIM_Portal {
 			exit;
 		}
 
-		// No account yet: start registration, prefilled, returning to the doc.
+		// No account yet: start authentication, prefilled, returning to the doc.
+		// If the email already has an account, send them to log in instead —
+		// the registration form would only bounce them back with an error.
 		$email = get_post_meta( $doc_id, '_qim_client_email', true );
 		$name  = get_post_meta( $doc_id, '_qim_client_name', true );
+		$view  = $email && $this->user_for_email( $email ) ? 'login' : 'register';
 		$args  = array(
-			'qim_view'    => 'register',
+			'qim_view'    => $view,
 			'redirect_to' => $dest ? $dest : QIM_Urls::document_url( $doc_id ),
 		);
 		if ( $email ) {
@@ -167,14 +170,16 @@ class QIM_Portal {
 			}
 		}
 
-		// Not authenticated: send to the portal. Prefill registration with the
-		// document's client email/name — after registering they land back here.
+		// Not authenticated: send to the portal. Prefill with the document's
+		// client email/name. If the email already has an account, send them to
+		// log in — the registration form would only bounce them back with an
+		// error. After logging in/registering they land back here.
 		$portal = $this->portal_page_url();
+		$email  = get_post_meta( $queried->ID, '_qim_client_email', true );
 		$args   = array(
-			'qim_view'    => 'register',
+			'qim_view'    => $email && $this->user_for_email( $email ) ? 'login' : 'register',
 			'redirect_to' => QIM_Urls::document_url( $queried->ID ),
 		);
-		$email = get_post_meta( $queried->ID, '_qim_client_email', true );
 		if ( $email ) {
 			$args['email'] = $email;
 			$name          = get_post_meta( $queried->ID, '_qim_client_name', true );

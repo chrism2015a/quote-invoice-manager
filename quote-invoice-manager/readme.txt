@@ -33,6 +33,7 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 * Fix: login/register switch links ("Create one" / "Log in") preserve the redirect_to parameter instead of dropping it.
 * Fix: the [qim_invoice] shortcode and the invoice document renderer no longer let a failed WooCommerce order creation abort the page — order creation is wrapped against throwables and only attempted for unpaid invoices without an order.
 * Fix: invoice emails now guarantee a payment URL — if no payable order exists one is created at send time, with the document URL (then permalink) as a last-resort fallback, so the "Pay Securely Now" button never goes out empty.
+* Fix: customers whose email already has an account are sent to the portal login (not the registration form) when clicking a quote/invoice link or landing on a gated document, so they are never told to "create an account" they already have.
 
 = 0.7.7 =
 * Fix: the invoice "Pay Now" button could send the customer to the portal registration page instead of the WooCommerce checkout — the pay URL silently fell back to the invoice permalink (which the portal gates behind login/registration) when no live payment order existed. The permalink fallback is now opt-in and every customer-facing pay link (portal list, invoice page, [qim_invoice] shortcode, emails, admin payment link) suppresses it.
