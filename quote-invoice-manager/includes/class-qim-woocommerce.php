@@ -57,6 +57,14 @@ class QIM_WooCommerce {
 	 * @return string
 	 */
 	public function force_pay_page_link( $url, $order ) {
+		// Use the permalink registered for WooCommerce's order-pay endpoint.
+		// Building the URL by hand (checkout + '/order-pay/') produced URLs
+		// that render but show no order — the endpoint didn't match.
+		$endpoint = function_exists( 'wc_get_endpoint_url' ) ? wc_get_endpoint_url( 'order-pay', $order->get_id() ) : '';
+		if ( $endpoint ) {
+			return esc_url_raw( add_query_arg( 'key', $order->get_order_key(), $endpoint ) );
+		}
+
 		$checkout_url = wc_get_checkout_url();
 		if ( ! $checkout_url ) {
 			return $url;
@@ -64,7 +72,7 @@ class QIM_WooCommerce {
 		return esc_url_raw(
 			add_query_arg(
 				array(
-					'pay-for' => $order->get_order_key(),
+					'pay-for'  => $order->get_order_key(),
 					'order_id' => $order->get_id(),
 				),
 				untrailingslashit( $checkout_url ) . '/order-pay/'
