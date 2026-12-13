@@ -3,7 +3,7 @@
  * Plugin Name:       Quote & Invoice Manager
  * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
  * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
- * Version:           0.5.2
+ * Version:           0.6.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            chrism2015a
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'QIM_VERSION', '0.5.2' );
+define( 'QIM_VERSION', '0.6.0' );
 define( 'QIM_FILE', __FILE__ );
 define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
@@ -29,6 +29,7 @@ require_once QIM_PATH . 'includes/class-qim-woocommerce.php';
 require_once QIM_PATH . 'includes/class-qim-emails.php';
 require_once QIM_PATH . 'includes/class-qim-shortcodes.php';
 require_once QIM_PATH . 'includes/class-qim-frontend.php';
+require_once QIM_PATH . 'includes/class-qim-portal.php';
 require_once QIM_PATH . 'admin/class-qim-admin.php';
 
 /**
@@ -63,6 +64,9 @@ final class QIM_Plugin {
 	/** @var QIM_Frontend */
 	public $frontend;
 
+	/** @var QIM_Portal */
+	public $portal;
+
 	/** @var QIM_Emails */
 	public $emails;
 
@@ -82,6 +86,7 @@ final class QIM_Plugin {
 		$this->emails      = new QIM_Emails();
 		$this->shortcodes  = new QIM_Shortcodes();
 		$this->frontend    = new QIM_Frontend();
+		$this->portal      = new QIM_Portal();
 		$this->admin       = new QIM_Admin( $this->settings );
 
 		register_activation_hook( QIM_FILE, array( 'QIM_Install', 'activate' ) );
@@ -90,6 +95,9 @@ final class QIM_Plugin {
 		add_action( 'init', array( $this, 'maybe_register_post_types' ), 5 );
 		// Quotes/invoices use our items UI instead of the WP editor.
 		add_action( 'init', array( $this, 'strip_editor_support' ), 20 );
+		// Ensure the portal page exists even when the plugin was updated
+		// (activation hook only fires on a fresh activate).
+		add_action( 'admin_init', array( 'QIM_Install', 'maybe_create_portal_page' ) );
 	}
 
 	/**

@@ -92,6 +92,30 @@ class QIM_WooCommerce {
 			return new WP_Error( 'qim_invalid_invoice', __( 'Invalid invoice.', 'quote-invoice-manager' ) );
 		}
 
+		try {
+			return $this->do_create_order( $invoice_id );
+		} catch ( Throwable $e ) {
+			QIM_Emails::record_error(
+				sprintf(
+					/* translators: 1: message, 2: file, 3: line */
+					__( 'Payment order creation threw: %1$s (%2$s:%3$d)', 'quote-invoice-manager' ),
+					$e->getMessage(),
+					$e->getFile(),
+					$e->getLine()
+				)
+			);
+			return new WP_Error( 'qim_order_failed', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Actual order creation. Allowed to throw; the wrapper above converts
+	 * throwables into WP_Error + a visible admin notice.
+	 *
+	 * @param int $invoice_id Invoice ID.
+	 * @return int|WP_Error Order ID or error.
+	 */
+	private function do_create_order( $invoice_id ) {
 		$totals = QIM_Invoice::get_totals( $invoice_id );
 		$items  = get_post_meta( $invoice_id, '_qim_items', true );
 

@@ -153,7 +153,25 @@ class QIM_Emails {
 	 * @return string
 	 */
 	public static function secure_link( $post_id ) {
-		return add_query_arg( 'qim_key', self::token_for( $post_id ), get_permalink( $post_id ) );
+		$link = add_query_arg( 'qim_key', self::token_for( $post_id ), get_permalink( $post_id ) );
+
+		// When the portal is active, route the customer through it: the token
+		// still authenticates, but they land on the portal (registering first
+		// if they have no account) instead of a bare document page.
+		$portal_page = (int) get_option( 'qim_portal_page_id', 0 );
+		if ( $portal_page && 'publish' === get_post_status( $portal_page ) ) {
+			$link = add_query_arg(
+				array(
+					'qim_portal'  => '1',
+					'qim_doc'     => $post_id,
+					'qim_key'     => self::token_for( $post_id ),
+					'redirect_to' => get_permalink( $post_id ),
+				),
+				get_permalink( $portal_page )
+			);
+		}
+
+		return $link;
 	}
 
 	/**

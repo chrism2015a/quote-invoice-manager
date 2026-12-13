@@ -41,6 +41,7 @@ class QIM_Admin {
 
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
 		add_action( 'admin_notices', array( $this, 'email_notice' ) );
+		add_action( 'admin_notices', array( $this, 'admin_transient_notice' ) );
 	}
 
 	/**
@@ -714,6 +715,9 @@ class QIM_Admin {
 				$order_id = qim()->woocommerce->create_order_for_invoice( $invoice_id );
 				if ( is_wp_error( $order_id ) ) {
 					QIM_Emails::record_error( 'Payment order creation failed: ' . $order_id->get_error_message() );
+					set_transient( 'qim_admin_error_' . get_current_user_id(), $order_id->get_error_message(), MINUTE_IN_SECONDS );
+				} else {
+					set_transient( 'qim_admin_notice_' . get_current_user_id(), sprintf( __( 'Payment order #%d created for the invoice.', 'quote-invoice-manager' ), $order_id ), MINUTE_IN_SECONDS );
 				}
 			}
 
@@ -955,6 +959,27 @@ class QIM_Admin {
 			<?php qim()->emails->render_email_log(); ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Show one-shot success/error notices set via transients (e.g. order
+	 * repair results) so failures are never silent.
+	 */
+	public function admin_transient_notice() {
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return;
+		}
+		$error = get_transient( 'qim_admin_error_' . $user_id );
+		if ( $error ) {
+			delete_transient( 'qim_admin_error_' . $user_id );
+			echo '<div class="notice notice-error is-dismissible"><p><strong>Quote &amp; Invoice Manager:</strong> ' . esc_html( $error ) . '</p></div>';
+		}
+		$notice = get_transient( 'qim_admin_notice_' . $user_id );
+		if ( $notice ) {
+			delete_transient( 'qim_admin_notice_' . $user_id );
+			echo '<div class="notice notice-success is-dismissible"><p><strong>Quote &amp; Invoice Manager:</strong> ' . esc_html( $notice ) . '</p></div>';
+		}
 	}
 
 	public function woocommerce_notice() {
