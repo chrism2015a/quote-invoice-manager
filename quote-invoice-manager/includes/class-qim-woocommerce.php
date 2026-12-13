@@ -57,18 +57,21 @@ class QIM_WooCommerce {
 	 * @return string
 	 */
 	public function force_pay_page_link( $url, $order ) {
-		// Use the permalink registered for WooCommerce's order-pay endpoint.
-		// Building the URL by hand (checkout + '/order-pay/') produced URLs
-		// that render but show no order — the endpoint didn't match.
-		$endpoint = function_exists( 'wc_get_endpoint_url' ) ? wc_get_endpoint_url( 'order-pay', $order->get_id() ) : '';
-		if ( $endpoint ) {
-			return esc_url_raw( add_query_arg( 'key', $order->get_order_key(), $endpoint ) );
-		}
-
 		$checkout_url = wc_get_checkout_url();
 		if ( ! $checkout_url ) {
 			return $url;
 		}
+
+		// Build the order-pay endpoint against the CHECKOUT page permalink. Passing
+		// no base makes wc_get_endpoint_url() use the current queried object's
+		// permalink — on a quote/invoice CPT request that produced a bogus
+		// /invoices/<slug>/order-pay/<id>/ URL which WordPress canonicalised back
+		// to the document permalink, causing a redirect loop.
+		$endpoint = function_exists( 'wc_get_endpoint_url' ) ? wc_get_endpoint_url( 'order-pay', $order->get_id(), $checkout_url ) : '';
+		if ( $endpoint ) {
+			return esc_url_raw( add_query_arg( 'key', $order->get_order_key(), $endpoint ) );
+		}
+
 		return esc_url_raw(
 			add_query_arg(
 				array(

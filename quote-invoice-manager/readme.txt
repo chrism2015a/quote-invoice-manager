@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.9
+Stable tag: 0.7.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.7.10 =
+* Fix: WooCommerce payment (order-pay) URLs are now built against the checkout page permalink. Previously wc_get_endpoint_url() was called without a base, so on a quote/invoice (or portal) request it produced an endpoint URL under that page's permalink (e.g. /invoices/<slug>/order-pay/<id>/) which WordPress canonicalised back to the document URL — a redirect loop that prevented customers from reaching the payment page. This also fixes the 0.7.9 stale-link forwarding, which looped for the same reason.
 
 = 0.7.9 =
 * Fix: a stale/legacy payment link of the form /invoices/<invoice>/?key=wc_order_... (the invoice permalink carrying a WooCommerce order-pay key) no longer gets bounced to the portal login — the portal now forwards it to the order's real WooCommerce checkout payment page, so customers can pay straight away. The order-pay key is verified against the order linked to the invoice before forwarding.
