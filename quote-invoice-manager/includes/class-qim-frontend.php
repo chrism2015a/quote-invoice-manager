@@ -360,7 +360,11 @@ class QIM_Frontend {
 		$status     = QIM_Invoice::get_status( $invoice_id );
 		$client     = get_post_meta( $invoice_id, '_qim_client_name', true );
 		$number     = get_post_meta( $invoice_id, '_qim_number', true );
-		$pay_url    = QIM_Invoice::get_pay_url( $invoice_id );
+		// Read-only: never create orders during rendering (a fatal here
+		// truncated the page mid-render — seen live on INV-0002).
+		$pay_url    = QIM_Invoice::has_payable_order( $invoice_id )
+			? QIM_Invoice::get_pay_url( $invoice_id )
+			: '';
 		?>
 		<div class="qim-document">
 			<header class="qim-doc-header">

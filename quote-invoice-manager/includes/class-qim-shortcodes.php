@@ -228,7 +228,7 @@ class QIM_Shortcodes {
 
 			<?php if ( QIM_Invoice::STATUS_UNPAID === $status ) : ?>
 				<p>
-					<a class="qim-btn qim-btn--pay" href="<?php echo esc_url( QIM_Invoice::get_pay_url( $invoice_id ) ); ?>">
+					<a class="qim-btn qim-btn--pay" href="<?php echo esc_url( QIM_Invoice::has_payable_order( $invoice_id ) ? QIM_Invoice::get_pay_url( $invoice_id ) : get_permalink( $invoice_id ) ); ?>">
 						<?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?>
 					</a>
 				</p>
