@@ -369,11 +369,11 @@ class QIM_Admin {
 			<tr>
 				<th><?php esc_html_e( 'Current Totals', 'quote-invoice-manager' ); ?></th>
 				<td>
-					<?php echo esc_html( price( $totals['subtotal'] ) ); ?> + <?php echo esc_html( price( $totals['tax'] ) ); ?>
+					<?php echo price( $totals['subtotal'] ); ?> + <?php echo price( $totals['tax'] ); ?>
 					<?php if ( $totals['discount'] > 0 ) : ?>
-						- <?php echo esc_html( price( $totals['discount'] ) ); ?>
+						- <?php echo price( $totals['discount'] ); ?>
 					<?php endif; ?>
-					= <strong><?php echo esc_html( price( $totals['total'] ) ); ?></strong>
+					= <strong><?php echo price( $totals['total'] ); ?></strong>
 				</td>
 			</tr>
 		</table>
@@ -724,7 +724,7 @@ class QIM_Admin {
 				break;
 			case 'qim_total':
 				$totals = QIM_Quote::get_totals( $post_id );
-				echo esc_html( price( $totals['total'] ) );
+				echo price( $totals['total'] );
 				break;
 			case 'qim_status':
 				echo QIM_Quote::status_badge( $post_id ); // phpcs:ignore -- trusted HTML.
@@ -750,7 +750,7 @@ class QIM_Admin {
 				break;
 			case 'qim_invoice_total':
 				$totals = QIM_Invoice::get_totals( $post_id );
-				echo esc_html( price( $totals['total'] ) );
+				echo price( $totals['total'] );
 				break;
 		}
 	}
@@ -813,7 +813,7 @@ class QIM_Admin {
 							<td><?php echo esc_html( get_post_meta( $quote->ID, '_qim_number', true ) ); ?></td>
 							<td><strong><a href="<?php echo esc_url( $edit_link ); ?>"><?php echo esc_html( $quote->post_title ); ?></a></strong></td>
 							<td><?php echo esc_html( get_post_meta( $quote->ID, '_qim_client_name', true ) ); ?></td>
-							<td><?php echo esc_html( price( $totals['total'] ) ); ?></td>
+							<td><?php echo price( $totals['total'] ); ?></td>
 							<td><?php echo QIM_Quote::status_badge( $quote->ID ); // phpcs:ignore -- trusted HTML. ?></td>
 							<td>
 								<a href="<?php echo esc_url( $edit_link ); ?>"><?php esc_html_e( 'Edit', 'quote-invoice-manager' ); ?></a> |
