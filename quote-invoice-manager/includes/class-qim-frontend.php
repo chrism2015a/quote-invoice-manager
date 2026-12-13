@@ -70,7 +70,7 @@ class QIM_Frontend {
 		}
 
 		wp_safe_redirect(
-			remove_query_arg( array( 'qim_action', 'qim_key', '_wpnonce' ), get_permalink( $quote_id ) )
+			remove_query_arg( array( 'qim_action', 'qim_key', '_wpnonce' ), QIM_Urls::document_url( $quote_id ) )
 		);
 		exit;
 	}
@@ -115,6 +115,21 @@ class QIM_Frontend {
 		} elseif ( QIM_Invoice::POST_TYPE === $queried->post_type ) {
 			$this->render( 'invoice', $queried );
 		}
+	}
+
+	/**
+	 * Render a document reached through a pretty portal URL
+	 * (/my-quotes/quotes/<uid>/ etc.). Called by QIM_Portal after its own
+	 * gating checks; outputs the full document page and exits.
+	 *
+	 * @param WP_Post $doc Quote or invoice post.
+	 */
+	public function render_routed_document( $doc ) {
+		// One-click approve/decline from the email must still work on these URLs.
+		$this->maybe_handle_token_action();
+
+		$type = QIM_Quote::POST_TYPE === $doc->post_type ? 'quote' : 'invoice';
+		$this->render( $type, $doc );
 	}
 
 	/**

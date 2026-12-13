@@ -29,7 +29,70 @@ class QIM_Portal {
 		add_action( 'template_redirect', array( $this, 'maybe_handle_register' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_logout' ) );
 		add_action( 'template_redirect', array( $this, 'gate_document_pages' ), 4 );
+		// Pretty URLs: /my-quotes/quotes/<uid>/ and /my-quotes/invoices/<uid>/.
+		add_action( 'template_redirect', array( $this, 'maybe_render_routed_document' ), 2 );
 		add_filter( 'woocommerce_registration_generate_username', '__return_false' );
+	}
+
+	/**
+	 * Render a document requested through a pretty portal URL
+	 * (set by QIM_Urls::maybe_route on parse_request).
+	 */
+	public function maybe_render_routed_document() {
+		$doc_id = isset( $GLOBALS['wp_query'] ) ? absint( $GLOBALS['wp_query']->get( 'qim_doc_route' ) ) : 0;
+		if ( ! $doc_id ) {
+			return;
+		}
+
+		$doc = get_post( $doc_id );
+		if ( ! $doc ) {
+			return;
+		}
+
+		// Same gating rules as direct document URLs.
+		if ( isset( $_GET['qim_key'] )
+			&& QIM_Emails::is_valid_key( $doc_id, sanitize_text_field( wp_unslash( $_GET['qim_key'] ) ) ) ) {
+			// Valid token: pass through.
+		} elseif ( is_user_logged_in() ) {
+			$owner_id = (int) get_post_meta( $doc_id, '_qim_user_id', true );
+			$user     = wp_get_current_user();
+			$email    = get_post_meta( $doc_id, '_qim_client_email', true );
+			if ( $owner_id && $owner_id !== get_current_user_id() ) {
+				$this->denied();
+				return;
+			}
+			if ( ! $owner_id && $email && strtolower( $email ) === strtolower( $user->user_email ) ) {
+				update_post_meta( $doc_id, '_qim_user_id', get_current_user_id() );
+			}
+		} else {
+			// Not logged in: portal registration flow, prefilled, returning here.
+			$args = array(
+				'qim_view'    => 'register',
+				'redirect_to' => QIM_Urls::document_url( $doc ),
+			);
+			$email = get_post_meta( $doc_id, '_qim_client_email', true );
+			$name  = get_post_meta( $doc_id, '_qim_client_name', true );
+			if ( $email ) {
+				$args['email'] = $email;
+			}
+			if ( $name ) {
+				$args['name'] = $name;
+			}
+			wp_safe_redirect( add_query_arg( $args, $this->portal_page_url() ) );
+			exit;
+		}
+
+		// Render with the same front-end renderer used for direct permalinks.
+		qim()->frontend->render_routed_document( $doc );
+		exit;
+	}
+
+	/**
+	 * 403 for documents the visitor may not see.
+	 */
+	private function denied() {
+		status_header( 403 );
+		echo '<p>' . esc_html__( 'You do not have permission to view this document.', 'quote-invoice-manager' ) . '</p>';
 	}
 
 	/**
@@ -54,12 +117,12 @@ class QIM_Portal {
 
 		// One-click approve/decline: hand the whole query string to the document.
 		if ( isset( $_GET['qim_action'] ) ) {
-			wp_safe_redirect( add_query_arg( wp_unslash( $_GET ), get_permalink( $doc_id ) ) );
+			wp_safe_redirect( add_query_arg( wp_unslash( $_GET ), QIM_Urls::document_url( $doc_id ) ) );
 			exit;
 		}
 
 		if ( is_user_logged_in() ) {
-			wp_safe_redirect( $dest ? $dest : get_permalink( $doc_id ) );
+			wp_safe_redirect( $dest ? $dest : QIM_Urls::document_url( $doc_id ) );
 			exit;
 		}
 
@@ -68,7 +131,7 @@ class QIM_Portal {
 		$name  = get_post_meta( $doc_id, '_qim_client_name', true );
 		$args  = array(
 			'qim_view'    => 'register',
-			'redirect_to' => $dest ? $dest : get_permalink( $doc_id ),
+			'redirect_to' => $dest ? $dest : QIM_Urls::document_url( $doc_id ),
 		);
 		if ( $email ) {
 			$args['email'] = $email;
@@ -130,7 +193,7 @@ class QIM_Portal {
 		$portal = $this->portal_page_url();
 		$args   = array(
 			'qim_view'    => 'register',
-			'redirect_to' => get_permalink( $queried->ID ),
+			'redirect_to' => QIM_Urls::document_url( $queried->ID ),
 		);
 		$email = get_post_meta( $queried->ID, '_qim_client_email', true );
 		if ( $email ) {
@@ -507,7 +570,7 @@ class QIM_Portal {
 							<td style="border-bottom:1px solid #eee;padding:8px;"><?php echo esc_html( ucfirst( $status ) ); ?></td>
 							<td style="border-bottom:1px solid #eee;padding:8px;text-align:right;"><?php echo price( $totals['total'] ); ?></td>
 							<td style="border-bottom:1px solid #eee;padding:8px;text-align:right;">
-								<a href="<?php echo esc_url( get_permalink( $post ) ); ?>" style="margin-right:10px;"><?php esc_html_e( 'View', 'quote-invoice-manager' ); ?></a>
+								<a href="<?php echo esc_url( QIM_Urls::document_url( $post ) ); ?>" style="margin-right:10px;"><?php esc_html_e( 'View', 'quote-invoice-manager' ); ?></a>
 								<?php if ( $pay_url ) : ?>
 									<a href="<?php echo esc_url( $pay_url ); ?>" style="color:#1d7a34;font-weight:bold;"><?php esc_html_e( 'Pay Now', 'quote-invoice-manager' ); ?></a>
 								<?php endif; ?>

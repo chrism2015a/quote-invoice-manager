@@ -155,19 +155,21 @@ class QIM_Emails {
 	 * @return string
 	 */
 	public static function secure_link( $post_id ) {
-		$link = add_query_arg( 'qim_key', self::token_for( $post_id ), get_permalink( $post_id ) );
+		// Pretty portal URL: /my-quotes/quotes/<uid>/?qim_key=<token>
+		$link = add_query_arg( 'qim_key', self::token_for( $post_id ), QIM_Urls::document_url( $post_id ) );
 
-		// When the portal is active, route the customer through it: the token
-		// still authenticates, but they land on the portal (registering first
-		// if they have no account) instead of a bare document page.
+		// When the portal page exists but the document URL fell back to a raw
+		// permalink, route through the portal page instead so unregistered
+		// visitors get the registration flow.
 		$portal_page = (int) get_option( 'qim_portal_page_id', 0 );
-		if ( $portal_page && 'publish' === get_post_status( $portal_page ) ) {
+		if ( $portal_page && 'publish' === get_post_status( $portal_page )
+			&& false === strpos( $link, (string) get_permalink( $portal_page ) ) ) {
 			$link = add_query_arg(
 				array(
 					'qim_portal'  => '1',
 					'qim_doc'     => $post_id,
 					'qim_key'     => self::token_for( $post_id ),
-					'redirect_to' => get_permalink( $post_id ),
+					'redirect_to' => QIM_Urls::document_url( $post_id ),
 				),
 				get_permalink( $portal_page )
 			);
@@ -217,7 +219,7 @@ class QIM_Emails {
 				'qim_action' => sanitize_key( $action ),
 				'_wpnonce'   => wp_create_nonce( 'qim_client_action_' . $quote_id ),
 			),
-			get_permalink( $quote_id )
+			QIM_Urls::document_url( $quote_id )
 		);
 	}
 
