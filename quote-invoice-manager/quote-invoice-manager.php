@@ -3,7 +3,7 @@
  * Plugin Name:       Quote & Invoice Manager
  * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
  * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
- * Version:           0.2.2
+ * Version:           0.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            chrism2015a
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'QIM_VERSION', '0.2.2' );
+define( 'QIM_VERSION', '0.3.0' );
 define( 'QIM_FILE', __FILE__ );
 define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
@@ -26,6 +26,7 @@ require_once QIM_PATH . 'includes/class-qim-quote.php';
 require_once QIM_PATH . 'includes/class-qim-invoice.php';
 require_once QIM_PATH . 'includes/class-qim-woocommerce.php';
 require_once QIM_PATH . 'includes/class-qim-shortcodes.php';
+require_once QIM_PATH . 'includes/class-qim-frontend.php';
 require_once QIM_PATH . 'admin/class-qim-admin.php';
 
 /**
@@ -57,6 +58,9 @@ final class QIM_Plugin {
 	/** @var QIM_Shortcodes */
 	public $shortcodes;
 
+	/** @var QIM_Frontend */
+	public $frontend;
+
 	/**
 	 * @return QIM_Plugin
 	 */
@@ -71,6 +75,7 @@ final class QIM_Plugin {
 		$this->settings    = new QIM_Settings();
 		$this->woocommerce = new QIM_WooCommerce();
 		$this->shortcodes  = new QIM_Shortcodes();
+		$this->frontend    = new QIM_Frontend();
 		$this->admin       = new QIM_Admin( $this->settings );
 
 		register_activation_hook( QIM_FILE, array( 'QIM_Install', 'activate' ) );

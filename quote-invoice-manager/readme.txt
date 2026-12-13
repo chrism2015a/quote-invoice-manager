@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.2.2
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,11 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.3.0 =
+* New: front-end document renderer for quotes and invoices. Their permalinks now display a full quote/invoice (items table, totals, notes, Approve/Decline or Pay Now button) inside your theme instead of a blank page.
+* New: `qim_before_document` / `qim_after_document` action hooks for theme customisation.
+* Fix: approve/decline can now be submitted directly from the quote page.
 
 = 0.2.2 =
 * Fix: quote/invoice post types no longer register `editor` support or REST exposure at registration time, so the block editor cannot appear on quote/invoice screens — the items table is the only editing surface.
