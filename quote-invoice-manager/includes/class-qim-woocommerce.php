@@ -50,19 +50,6 @@ class QIM_WooCommerce {
 			return $template;
 		}
 
-		// TEMP DIAGNOSTIC: record which template WooCommerce located for form-pay.
-		if ( true ) {
-			$bundled_dbg = QIM_PATH . 'templates/woocommerce/' . $template_name;
-			$line        = sprintf(
-				"[%s] theme_located=%s bundled_exists=%s chosen=%s\n",
-				gmdate( 'c' ),
-				$template,
-				file_exists( $bundled_dbg ) ? 'yes' : 'no',
-				file_exists( $bundled_dbg ) ? $bundled_dbg : $template
-			);
-			error_log( 'QIM locate_template ' . $line, 3, WP_CONTENT_DIR . '/qim-tpl-debug.log' );
-		}
-
 		$bundled = QIM_PATH . 'templates/woocommerce/' . $template_name;
 		if ( file_exists( $bundled ) ) {
 			return $bundled;
