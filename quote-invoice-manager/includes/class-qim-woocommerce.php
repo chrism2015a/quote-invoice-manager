@@ -38,6 +38,53 @@ class QIM_WooCommerce {
 		// template path immediately before include, so even a theme that bypasses
 		// woocommerce_locate_template still gets the bundled order-pay form.
 		add_filter( 'wc_get_template', array( $this, 'force_bundled_form_pay' ), PHP_INT_MAX, 2 );
+
+		// TEMP DIAGNOSTIC: capture which templates WooCommerce actually loads on
+		// the order-pay page, and dump them to a fetchable file for debugging.
+		add_action( 'woocommerce_before_template_part', array( $this, 'diag_before_template_part' ), 10, 4 );
+		add_action( 'shutdown', array( $this, 'diag_dump' ) );
+	}
+
+	/**
+	 * TEMP DIAGNOSTIC — remove after debugging.
+	 *
+	 * @var array
+	 */
+	public $qim_diag_templates = array();
+
+	/**
+	 * TEMP DIAGNOSTIC — record each template part wc_get_template is about to load.
+	 *
+	 * @param string $template_name Template name.
+	 * @param string $template_path Template path.
+	 * @param string $located       Resolved absolute path.
+	 * @param array  $args          Template args.
+	 */
+	public function diag_before_template_part( $template_name, $template_path, $located, $args ) {
+		$this->qim_diag_templates[] = array(
+			'name'   => $template_name,
+			'path'   => $template_path,
+			'located'=> $located,
+		);
+	}
+
+	/**
+	 * TEMP DIAGNOSTIC — write captured template parts to a fetchable file when
+	 * the request is the order-pay page and the debug query arg is present.
+	 */
+	public function diag_dump() {
+		if ( ! isset( $_GET['qim_diag_tpl'] ) || '1' !== $_GET['qim_diag_tpl'] ) {
+			return;
+		}
+		$data = array(
+			'time'           => gmdate( 'c' ),
+			'templates'      => $this->qim_diag_templates,
+			'bundled'        => QIM_PATH . 'templates/woocommerce/checkout/form-pay.php',
+			'bundled_exists' => file_exists( QIM_PATH . 'templates/woocommerce/checkout/form-pay.php' ),
+		);
+		$file = WP_CONTENT_DIR . '/qim-tpl-debug.json';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $file, wp_json_encode( $data, JSON_PRETTY_PRINT ) );
 	}
 
 	/**
