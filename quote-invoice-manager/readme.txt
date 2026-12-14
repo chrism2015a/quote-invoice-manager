@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.8.1 =
+* Fix: the order-pay (checkout payment) page override is now applied reliably. The previous override hooked woocommerce_locate_template at priority 99, which the active theme could still outrun, so its incomplete checkout/form-pay.php (order details only, no payment methods) kept winning. The override now runs at the highest filter priority and is reinforced by a wc_get_template safety filter, guaranteeing the bundled complete payment form (methods + Pay button) is always used for order-pay.
 
 = 0.8.0 =
 * Feature: quote and invoice numbers can now use a date + daily sequence format (e.g. QTE-20261213-001, INV-20261213-001). The sequence resets each day. Choose between "Date + daily sequence" (new default) and the legacy "Sequential" format per document type under Quotes → Settings.

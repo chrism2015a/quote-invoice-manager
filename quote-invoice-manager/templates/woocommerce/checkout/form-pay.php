@@ -18,7 +18,6 @@ defined( 'ABSPATH' ) || exit;
 
 $totals = $order->get_order_item_totals();
 ?>
-<!-- QIM-BUNDLED-FORM-PAY v0.8.1-diag -->
 <form id="order_review" method="post">
 
 <table class="shop_table">

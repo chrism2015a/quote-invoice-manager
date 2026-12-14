@@ -30,7 +30,14 @@ class QIM_WooCommerce {
 		add_filter( 'woocommerce_email_actions', array( $this, 'add_email_actions' ) );
 		add_filter( 'woocommerce_valid_order_statuses_for_payment', array( $this, 'allow_qim_order_payment' ), 10, 2 );
 		add_filter( 'woocommerce_get_checkout_payment_url', array( $this, 'force_pay_page_link' ), 10, 2 );
-		add_filter( 'woocommerce_locate_template', array( $this, 'locate_template' ), 99, 3 );
+		// Very high priority so this wins over any theme/plugin that also hooks
+		// woocommerce_locate_template (the active theme ships an incomplete
+		// checkout/form-pay.php that renders no payment methods).
+		add_filter( 'woocommerce_locate_template', array( $this, 'locate_template' ), PHP_INT_MAX, 3 );
+		// Belt-and-braces: wc_get_template applies this filter to the FINAL
+		// template path immediately before include, so even a theme that bypasses
+		// woocommerce_locate_template still gets the bundled order-pay form.
+		add_filter( 'wc_get_template', array( $this, 'force_bundled_form_pay' ), PHP_INT_MAX, 2 );
 	}
 
 	/**
@@ -46,6 +53,29 @@ class QIM_WooCommerce {
 	 * @return string
 	 */
 	public function locate_template( $template, $template_name, $template_path ) {
+		if ( 'checkout/form-pay.php' !== $template_name ) {
+			return $template;
+		}
+
+		$bundled = QIM_PATH . 'templates/woocommerce/' . $template_name;
+		if ( file_exists( $bundled ) ) {
+			return $bundled;
+		}
+
+		return $template;
+	}
+
+	/**
+	 * Final safety net for the order-pay template. wc_get_template runs this
+	 * filter on the resolved path right before include, so this guarantees the
+	 * bundled payment form is used even if the theme overrides template
+	 * location through some other mechanism.
+	 *
+	 * @param string $template      Resolved template path.
+	 * @param string $template_name Template name (e.g. checkout/form-pay.php).
+	 * @return string
+	 */
+	public function force_bundled_form_pay( $template, $template_name ) {
 		if ( 'checkout/form-pay.php' !== $template_name ) {
 			return $template;
 		}
