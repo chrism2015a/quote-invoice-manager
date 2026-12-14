@@ -32,6 +32,10 @@ class QIM_Settings {
 			'quote_next_number' => 1,
 			'invoice_prefix'    => 'INV-',
 			'invoice_next_num'  => 1,
+			'quote_numbering_scheme'   => 'date',
+			'invoice_numbering_scheme' => 'date',
+			'quote_number_date'        => '',
+			'invoice_number_date'      => '',
 			'quote_valid_days'  => 30,
 			'tax_rate'          => 0,
 			'quote_slug'        => 'quotes',
@@ -83,26 +87,61 @@ class QIM_Settings {
 	}
 
 	/**
-	 * Reserve and return the next quote number (zero-padded to 4).
+	 * Reserve and return the next quote number.
 	 *
-	 * @return string Full number, e.g. QTE-0001.
+	 * Format depends on the numbering_scheme setting:
+	 * - 'date'       → QTE-YYYYMMDD-001 (date + per-day sequence, default)
+	 * - 'sequential' → QTE-0001 (legacy global counter)
+	 *
+	 * @return string Full number, e.g. QTE-20261213-001.
 	 */
 	public function next_quote_number() {
-		$n   = (int) $this->settings['quote_next_number'];
-		$num = $this->settings['quote_prefix'] . str_pad( $n, 4, '0', STR_PAD_LEFT );
-		$this->update( array( 'quote_next_number' => $n + 1 ) );
-		return $num;
+		return $this->next_number( 'quote' );
 	}
 
 	/**
-	 * Reserve and return the next invoice number (zero-padded to 4).
+	 * Reserve and return the next invoice number.
 	 *
-	 * @return string Full number, e.g. INV-0001.
+	 * @see next_quote_number()
+	 * @return string Full number, e.g. INV-20261213-001.
 	 */
 	public function next_invoice_number() {
-		$n   = (int) $this->settings['invoice_next_num'];
-		$num = $this->settings['invoice_prefix'] . str_pad( $n, 4, '0', STR_PAD_LEFT );
-		$this->update( array( 'invoice_next_num' => $n + 1 ) );
+		return $this->next_number( 'invoice' );
+	}
+
+	/**
+	 * Build and reserve the next document number for a type.
+	 *
+	 * @param string $type 'quote' or 'invoice'.
+	 * @return string
+	 */
+	private function next_number( $type ) {
+		$scheme  = $this->settings[ $type . '_numbering_scheme' ] ?? 'date';
+		$prefix  = $this->settings[ $type . '_prefix' ];
+		$counter = ( $type === 'quote' ) ? 'quote_next_number' : 'invoice_next_num';
+
+		if ( 'sequential' === $scheme ) {
+			$n   = (int) $this->settings[ $counter ];
+			$num = $prefix . str_pad( (string) $n, 4, '0', STR_PAD_LEFT );
+			$this->update( array( $counter => $n + 1 ) );
+			return $num;
+		}
+
+		// Date + daily sequence (default). The stored counter holds the last
+		// sequence issued for the day recorded in <type>_number_date; a new day
+		// resets the sequence to 1.
+		$today = current_time( 'Y-m-d' );
+		$last  = $this->settings[ $type . '_number_date' ] ?? '';
+		$seq   = ( $last === $today ) ? (int) $this->settings[ $counter ] + 1 : 1;
+
+		$num = $prefix . str_replace( '-', '', $today ) . '-' . str_pad( (string) $seq, 3, '0', STR_PAD_LEFT );
+
+		$this->update(
+			array(
+				$counter              => $seq,
+				$type . '_number_date' => $today,
+			)
+		);
 		return $num;
 	}
 }

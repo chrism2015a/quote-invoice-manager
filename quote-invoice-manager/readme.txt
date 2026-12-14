@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.7.10
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,11 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.8.0 =
+* Feature: quote and invoice numbers can now use a date + daily sequence format (e.g. QTE-20261213-001, INV-20261213-001). The sequence resets each day. Choose between "Date + daily sequence" (new default) and the legacy "Sequential" format per document type under Quotes → Settings.
+* Feature: added a Client Address (billing address) field to quote and invoice creation. The address is copied from quote to invoice, shown on the quote/invoice document ("Bill To"), included in quote and invoice emails, and set as the WooCommerce order's billing address so it appears on the order-pay page and in order records.
+* Fix: the WooCommerce order-pay (checkout payment) page now always renders the payment methods and Pay button. Previously a theme-shipped incomplete checkout/form-pay.php could show only the order details with no way to pay. The plugin now bundles a complete order-pay template (matching WooCommerce core) and uses it via the woocommerce_locate_template filter.
 
 = 0.7.10 =
 * Fix: WooCommerce payment (order-pay) URLs are now built against the checkout page permalink. Previously wc_get_endpoint_url() was called without a base, so on a quote/invoice (or portal) request it produced an endpoint URL under that page's permalink (e.g. /invoices/<slug>/order-pay/<id>/) which WordPress canonicalised back to the document URL — a redirect loop that prevented customers from reaching the payment page. This also fixes the 0.7.9 stale-link forwarding, which looped for the same reason.

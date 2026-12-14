@@ -103,6 +103,7 @@ class QIM_Invoice {
 		update_post_meta( $invoice_id, '_qim_client_id', get_post_meta( $quote_id, '_qim_client_id', true ) );
 		update_post_meta( $invoice_id, '_qim_client_name', get_post_meta( $quote_id, '_qim_client_name', true ) );
 		update_post_meta( $invoice_id, '_qim_client_email', get_post_meta( $quote_id, '_qim_client_email', true ) );
+		update_post_meta( $invoice_id, '_qim_client_address', get_post_meta( $quote_id, '_qim_client_address', true ) );
 		update_post_meta( $invoice_id, '_qim_items', $items );
 		update_post_meta( $invoice_id, '_qim_totals', $totals );
 		update_post_meta( $invoice_id, '_qim_status', self::STATUS_UNPAID );

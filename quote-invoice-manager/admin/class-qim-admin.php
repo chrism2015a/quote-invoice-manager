@@ -87,9 +87,16 @@ class QIM_Admin {
 	}
 
 	public function sanitize_settings( $input ) {
-		$clean = array();
+		// Start from the existing stored settings so internal counters and the
+		// numbering date tracker are never wiped by a settings save (this
+		// callback's return value replaces the whole option).
+		$clean = is_array( get_option( 'qim_settings', array() ) ) ? get_option( 'qim_settings', array() ) : array();
+		$clean = wp_parse_args( $clean, QIM_Settings::defaults() );
+
 		$clean['quote_prefix']      = sanitize_text_field( $input['quote_prefix'] ?? '' );
 		$clean['invoice_prefix']    = sanitize_text_field( $input['invoice_prefix'] ?? '' );
+		$clean['quote_numbering_scheme']   = in_array( $input['quote_numbering_scheme'] ?? 'date', array( 'date', 'sequential' ), true ) ? $input['quote_numbering_scheme'] : 'date';
+		$clean['invoice_numbering_scheme'] = in_array( $input['invoice_numbering_scheme'] ?? 'date', array( 'date', 'sequential' ), true ) ? $input['invoice_numbering_scheme'] : 'date';
 		$clean['quote_valid_days']  = absint( $input['quote_valid_days'] ?? 30 );
 		$clean['tax_rate']          = floatval( $input['tax_rate'] ?? 0 );
 		$clean['quote_slug']        = sanitize_title( $input['quote_slug'] ?? 'quotes' );
@@ -220,6 +227,7 @@ class QIM_Admin {
 		$client_id   = get_post_meta( $post->ID, '_qim_client_id', true );
 		$client_name = get_post_meta( $post->ID, '_qim_client_name', true );
 		$client_mail = get_post_meta( $post->ID, '_qim_client_email', true );
+		$client_addr = get_post_meta( $post->ID, '_qim_client_address', true );
 		$items       = QIM_Quote::get_items( $post->ID );
 		$notes       = get_post_meta( $post->ID, '_qim_notes', true );
 		$discount    = get_post_meta( $post->ID, '_qim_discount', true );
@@ -234,6 +242,10 @@ class QIM_Admin {
 			<tr>
 				<th><label for="qim_client_email"><?php esc_html_e( 'Client Email', 'quote-invoice-manager' ); ?></label></th>
 				<td><input type="email" name="qim_client_email" id="qim_client_email" value="<?php echo esc_attr( $client_mail ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><label for="qim_client_address"><?php esc_html_e( 'Client Address', 'quote-invoice-manager' ); ?></label></th>
+				<td><textarea name="qim_client_address" id="qim_client_address" rows="3" class="large-text" placeholder="<?php esc_attr_e( "Street\nCity, State ZIP\nCountry", 'quote-invoice-manager' ); ?>"><?php echo esc_textarea( $client_addr ); ?></textarea></td>
 			</tr>
 			<tr>
 				<th><?php esc_html_e( 'WordPress User', 'quote-invoice-manager' ); ?></th>
@@ -340,6 +352,7 @@ class QIM_Admin {
 		$client_id  = get_post_meta( $post->ID, '_qim_client_id', true );
 		$client_name = get_post_meta( $post->ID, '_qim_client_name', true );
 		$client_mail = get_post_meta( $post->ID, '_qim_client_email', true );
+		$client_addr = get_post_meta( $post->ID, '_qim_client_address', true );
 		$discount   = $totals['discount'];
 		$quote_id   = (int) get_post_meta( $post->ID, '_qim_quote_id', true );
 		?>
@@ -351,6 +364,10 @@ class QIM_Admin {
 			<tr>
 				<th><label for="qim_inv_client_email"><?php esc_html_e( 'Client Email', 'quote-invoice-manager' ); ?></label></th>
 				<td><input type="email" name="qim_inv_client_email" id="qim_inv_client_email" value="<?php echo esc_attr( $client_mail ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><label for="qim_inv_client_address"><?php esc_html_e( 'Client Address', 'quote-invoice-manager' ); ?></label></th>
+				<td><textarea name="qim_inv_client_address" id="qim_inv_client_address" rows="3" class="large-text" placeholder="<?php esc_attr_e( "Street\nCity, State ZIP\nCountry", 'quote-invoice-manager' ); ?>"><?php echo esc_textarea( $client_addr ); ?></textarea></td>
 			</tr>
 			<tr>
 				<th><?php esc_html_e( 'Line Items', 'quote-invoice-manager' ); ?></th>
@@ -551,6 +568,7 @@ class QIM_Admin {
 
 		update_post_meta( $post_id, '_qim_client_name', sanitize_text_field( $_POST['qim_client_name'] ?? '' ) );
 		update_post_meta( $post_id, '_qim_client_email', sanitize_email( $_POST['qim_client_email'] ?? '' ) );
+		update_post_meta( $post_id, '_qim_client_address', sanitize_textarea_field( $_POST['qim_client_address'] ?? '' ) );
 		update_post_meta( $post_id, '_qim_client_id', absint( $_POST['qim_client_id'] ?? 0 ) );
 		update_post_meta( $post_id, '_qim_notes', sanitize_textarea_field( $_POST['qim_notes'] ?? '' ) );
 		update_post_meta( $post_id, '_qim_discount', floatval( $_POST['qim_discount'] ?? 0 ) );
@@ -650,6 +668,7 @@ class QIM_Admin {
 
 		update_post_meta( $post_id, '_qim_client_name', sanitize_text_field( $_POST['qim_inv_client_name'] ?? '' ) );
 		update_post_meta( $post_id, '_qim_client_email', sanitize_email( $_POST['qim_inv_client_email'] ?? '' ) );
+		update_post_meta( $post_id, '_qim_client_address', sanitize_textarea_field( $_POST['qim_inv_client_address'] ?? '' ) );
 
 		$discount = floatval( $_POST['qim_inv_discount'] ?? 0 );
 
@@ -929,6 +948,26 @@ class QIM_Admin {
 						<th><label for="qim_invoice_prefix"><?php esc_html_e( 'Invoice Number Prefix', 'quote-invoice-manager' ); ?></label></th>
 						<td><input type="text" id="qim_invoice_prefix" name="qim_settings[invoice_prefix]" value="<?php echo esc_attr( $s['invoice_prefix'] ); ?>" />
 							<p class="description"><?php esc_html_e( 'Next number:', 'quote-invoice-manager' ); ?> <?php echo esc_html( $s['invoice_next_num'] ); ?></p></td>
+					</tr>
+					<tr>
+						<th><label for="qim_quote_numbering_scheme"><?php esc_html_e( 'Quote Number Format', 'quote-invoice-manager' ); ?></label></th>
+						<td>
+							<select id="qim_quote_numbering_scheme" name="qim_settings[quote_numbering_scheme]">
+								<option value="date" <?php selected( $s['quote_numbering_scheme'], 'date' ); ?>><?php esc_html_e( 'Date + daily sequence (QTE-20261213-001)', 'quote-invoice-manager' ); ?></option>
+								<option value="sequential" <?php selected( $s['quote_numbering_scheme'], 'sequential' ); ?>><?php esc_html_e( 'Sequential (QTE-0001)', 'quote-invoice-manager' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Date format resets the sequence each day.', 'quote-invoice-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="qim_invoice_numbering_scheme"><?php esc_html_e( 'Invoice Number Format', 'quote-invoice-manager' ); ?></label></th>
+						<td>
+							<select id="qim_invoice_numbering_scheme" name="qim_settings[invoice_numbering_scheme]">
+								<option value="date" <?php selected( $s['invoice_numbering_scheme'], 'date' ); ?>><?php esc_html_e( 'Date + daily sequence (INV-20261213-001)', 'quote-invoice-manager' ); ?></option>
+								<option value="sequential" <?php selected( $s['invoice_numbering_scheme'], 'sequential' ); ?>><?php esc_html_e( 'Sequential (INV-0001)', 'quote-invoice-manager' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Date format resets the sequence each day.', 'quote-invoice-manager' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><label for="qim_quote_valid_days"><?php esc_html_e( 'Quote Valid For (days)', 'quote-invoice-manager' ); ?></label></th>

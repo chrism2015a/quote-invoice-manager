@@ -30,6 +30,32 @@ class QIM_WooCommerce {
 		add_filter( 'woocommerce_email_actions', array( $this, 'add_email_actions' ) );
 		add_filter( 'woocommerce_valid_order_statuses_for_payment', array( $this, 'allow_qim_order_payment' ), 10, 2 );
 		add_filter( 'woocommerce_get_checkout_payment_url', array( $this, 'force_pay_page_link' ), 10, 2 );
+		add_filter( 'woocommerce_locate_template', array( $this, 'locate_template' ), 99, 3 );
+	}
+
+	/**
+	 * Use a bundled order-pay template so the payment form always renders,
+	 * even when the active theme ships an incomplete checkout/form-pay.php.
+	 *
+	 * Only the order-pay "form-pay" template is overridden; the regular
+	 * checkout flow keeps using the theme's templates.
+	 *
+	 * @param string $template Located template path.
+	 * @param string $template_name Template name (e.g. checkout/form-pay.php).
+	 * @param string $template_path Template path (woocommerce/ or theme).
+	 * @return string
+	 */
+	public function locate_template( $template, $template_name, $template_path ) {
+		if ( 'checkout/form-pay.php' !== $template_name ) {
+			return $template;
+		}
+
+		$bundled = QIM_PATH . 'templates/woocommerce/' . $template_name;
+		if ( file_exists( $bundled ) ) {
+			return $bundled;
+		}
+
+		return $template;
 	}
 
 	/**
@@ -149,8 +175,9 @@ class QIM_WooCommerce {
 
 		// Attach billing email/name when provided. (WC_Order has no set_email()
 		// — that caused the fatal on Create Payment Order.)
-		$email = get_post_meta( $invoice_id, '_qim_client_email', true );
-		$name  = get_post_meta( $invoice_id, '_qim_client_name', true );
+		$email   = get_post_meta( $invoice_id, '_qim_client_email', true );
+		$name    = get_post_meta( $invoice_id, '_qim_client_name', true );
+		$address = get_post_meta( $invoice_id, '_qim_client_address', true );
 		if ( $email ) {
 			$order->set_billing_email( $email );
 			if ( method_exists( $order, 'set_email' ) ) {
@@ -159,6 +186,11 @@ class QIM_WooCommerce {
 		}
 		if ( $name ) {
 			$order->set_billing_first_name( $name );
+		}
+		if ( $address ) {
+			// Store the free-text address on the order so it shows on the
+			// order-pay page and in order records. Lines are kept verbatim.
+			$order->set_billing_address_1( $address );
 		}
 
 		$this->populate_order_items( $order, $invoice_id, $items, $totals );

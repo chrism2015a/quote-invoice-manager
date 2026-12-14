@@ -132,6 +132,9 @@ class QIM_Quote {
 		if ( isset( $data['client_email'] ) ) {
 			update_post_meta( $post_id, '_qim_client_email', sanitize_email( $data['client_email'] ) );
 		}
+		if ( isset( $data['client_address'] ) ) {
+			update_post_meta( $post_id, '_qim_client_address', sanitize_textarea_field( $data['client_address'] ) );
+		}
 		if ( isset( $data['notes'] ) ) {
 			update_post_meta( $post_id, '_qim_notes', sanitize_textarea_field( $data['notes'] ) );
 		}

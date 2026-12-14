@@ -286,9 +286,14 @@ class QIM_Emails {
 
 		$business = $settings->get( 'business_name', get_bloginfo( 'name' ) );
 
+		$address = get_post_meta( $quote_id, '_qim_client_address', true );
+
 		$html  = '<div style="font-family:sans-serif;max-width:600px;margin:0 auto;">';
 		$html .= '<h2>' . esc_html( sprintf( __( 'Quote %s', 'quote-invoice-manager' ), $number ) ) . '</h2>';
 		$html .= '<p>' . esc_html( sprintf( __( 'Hello %s,', 'quote-invoice-manager' ), $client ) ) . '</p>';
+		if ( $address ) {
+			$html .= '<p style="color:#666;font-size:13px;margin:0 0 12px;">' . esc_html( sprintf( __( 'Bill to: %s', 'quote-invoice-manager' ), $client ) ) . '<br/>' . nl2br( esc_html( $address ) ) . '</p>';
+		}
 		$html .= '<p>' . esc_html__( 'Thank you for your enquiry. Please review your quote below.', 'quote-invoice-manager' ) . '</p>';
 
 		if ( $lines ) {
@@ -412,10 +417,14 @@ class QIM_Emails {
 		);
 
 		$business = $settings->get( 'business_name', get_bloginfo( 'name' ) );
+		$address  = get_post_meta( $invoice_id, '_qim_client_address', true );
 
 		$html  = '<div style="font-family:sans-serif;max-width:600px;margin:0 auto;">';
 		$html .= '<h2>' . esc_html( sprintf( __( 'Invoice %s', 'quote-invoice-manager' ), $number ) ) . '</h2>';
 		$html .= '<p>' . esc_html( sprintf( __( 'Hello %s,', 'quote-invoice-manager' ), $client ) ) . '</p>';
+		if ( $address ) {
+			$html .= '<p style="color:#666;font-size:13px;margin:0 0 12px;">' . esc_html( sprintf( __( 'Bill to: %s', 'quote-invoice-manager' ), $client ) ) . '<br/>' . nl2br( esc_html( $address ) ) . '</p>';
+		}
 		$html .= '<p>' . esc_html__( 'Your quote has been accepted — thank you! Your invoice is now available for payment.', 'quote-invoice-manager' ) . '</p>';
 		$html .= '<p><strong>' . esc_html__( 'Amount due:', 'quote-invoice-manager' ) . '</strong> ' . self::price_html( $totals['total'] ) . '</p>';
 

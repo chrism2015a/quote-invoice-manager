@@ -222,6 +222,7 @@ class QIM_Frontend {
 		$totals   = $this->normalise_totals( QIM_Quote::get_totals( $quote_id ) );
 		$status   = QIM_Quote::get_status( $quote_id );
 		$client   = get_post_meta( $quote_id, '_qim_client_name', true );
+		$address  = get_post_meta( $quote_id, '_qim_client_address', true );
 		$notes    = get_post_meta( $quote_id, '_qim_notes', true );
 		$expires  = get_post_meta( $quote_id, '_qim_expires', true );
 		$number   = get_post_meta( $quote_id, '_qim_number', true );
@@ -253,6 +254,13 @@ class QIM_Frontend {
 					<?php endif; ?>
 				</p>
 			</header>
+
+			<?php if ( $address ) : ?>
+				<div class="qim-doc-billto" style="margin:12px 0;color:#555;font-size:14px;">
+					<strong><?php esc_html_e( 'Bill To', 'quote-invoice-manager' ); ?><?php echo $client ? ' — ' . esc_html( $client ) : ''; ?></strong>
+					<div><?php echo nl2br( esc_html( $address ) ); ?></div>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( empty( $items ) ) : ?>
 				<p><?php esc_html_e( 'No items on this quote yet.', 'quote-invoice-manager' ); ?></p>
@@ -374,6 +382,7 @@ class QIM_Frontend {
 		$totals     = $this->normalise_totals( QIM_Invoice::get_totals( $invoice_id ) );
 		$status     = QIM_Invoice::get_status( $invoice_id );
 		$client     = get_post_meta( $invoice_id, '_qim_client_name', true );
+		$address    = get_post_meta( $invoice_id, '_qim_client_address', true );
 		$number     = get_post_meta( $invoice_id, '_qim_number', true );
 		// Read-only for the common path: never create orders during rendering
 		// (a fatal here truncated the page mid-render — seen live on INV-0002).
@@ -406,6 +415,13 @@ class QIM_Frontend {
 					<?php endif; ?>
 				</p>
 			</header>
+
+			<?php if ( $address ) : ?>
+				<div class="qim-doc-billto" style="margin:12px 0;color:#555;font-size:14px;">
+					<strong><?php esc_html_e( 'Bill To', 'quote-invoice-manager' ); ?><?php echo $client ? ' — ' . esc_html( $client ) : ''; ?></strong>
+					<div><?php echo nl2br( esc_html( $address ) ); ?></div>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( empty( $items ) ) : ?>
 				<p><?php esc_html_e( 'No items on this invoice.', 'quote-invoice-manager' ); ?></p>
