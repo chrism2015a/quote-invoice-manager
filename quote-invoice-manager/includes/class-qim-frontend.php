@@ -353,13 +353,20 @@ class QIM_Frontend {
 						</button>
 					</form>
 				<?php elseif ( QIM_Quote::STATUS_APPROVED === $status || QIM_Quote::STATUS_INVOICED === $status ) : ?>
+					<?php $portal_url = QIM_Urls::portal_url(); ?>
 					<p>
 						<?php
 						echo esc_html_e(
-							'This quote has been approved' . ( QIM_Quote::STATUS_INVOICED === $status ? ' and invoiced' : '' ) . '. Your invoice is on its way — check your emails or the invoices page for the payment link.',
+							'This quote has been approved' . ( QIM_Quote::STATUS_INVOICED === $status ? ' and invoiced' : '' ) . '. Your invoice is on its way — check your emails or',
 							'quote-invoice-manager'
 						);
 						?>
+						<?php if ( $portal_url ) : ?>
+							<a href="<?php echo esc_url( $portal_url ); ?>"><?php esc_html_e( 'the invoices page', 'quote-invoice-manager' ); ?></a>
+						<?php else : ?>
+							<?php esc_html_e( 'the invoices page', 'quote-invoice-manager' ); ?>
+						<?php endif; ?>
+						<?php esc_html_e( 'for the payment link.', 'quote-invoice-manager' ); ?>
 					</p>
 				<?php elseif ( QIM_Quote::STATUS_DECLINED === $status ) : ?>
 					<p><?php esc_html_e( 'This quote has been declined.', 'quote-invoice-manager' ); ?></p>

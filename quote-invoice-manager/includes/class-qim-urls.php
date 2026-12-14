@@ -104,6 +104,21 @@ class QIM_Urls {
 	}
 
 	/**
+	 * URL of the portal page (the "My Quotes & Invoices" page). Returns an
+	 * empty string when no portal page is configured, so callers can decide
+	 * whether to show a link at all.
+	 *
+	 * @return string
+	 */
+	public static function portal_url() {
+		$portal = (int) get_option( 'qim_portal_page_id', 0 );
+		if ( ! $portal || 'page' !== get_post_type( $portal ) || 'publish' !== get_post_status( $portal ) ) {
+			return '';
+		}
+		return get_permalink( $portal );
+	}
+
+	/**
 	 * Intercept /my-quotes/{quotes|invoices}/<uid>/ and route to the portal.
 	 *
 	 * @param WP $wp WordPress main query object.

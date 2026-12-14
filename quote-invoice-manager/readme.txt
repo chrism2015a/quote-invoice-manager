@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.8.2
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,9 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 3. Configure under Quotes → Settings.
 
 == Changelog ==
+
+= 0.9.0 =
+* Feature: when a quote has been approved (and once invoiced), the quote page now shows a direct link to the invoices page (the client portal) so customers can find their invoice and payment link without hunting through emails.
 
 = 0.8.2 =
 * Fix (root cause of the "no payment methods on the order-pay page" issue): the order-pay payment URL built by the plugin was missing the pay_for_order=true argument. WooCommerce only renders the payment form (gateways + Pay button) when the order-pay request carries BOTH pay_for_order=true and the order key; without pay_for_order it shows the order-details receipt view instead, with no way to pay. The payment URL now includes pay_for_order=true, matching WooCommerce core's get_checkout_payment_url(). This restores the payment methods and Pay button on the order-pay page.

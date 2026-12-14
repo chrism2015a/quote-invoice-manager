@@ -182,8 +182,17 @@ class QIM_Shortcodes {
 						<?php esc_html_e( 'Decline', 'quote-invoice-manager' ); ?>
 					</button>
 				</form>
-			<?php elseif ( QIM_Quote::STATUS_INVOICED === $status ) : ?>
-				<p><?php esc_html_e( 'This quote has been invoiced. Check your invoices for the payment link.', 'quote-invoice-manager' ); ?></p>
+			<?php elseif ( QIM_Quote::STATUS_INVOICED === $status || QIM_Quote::STATUS_APPROVED === $status ) : ?>
+				<?php $portal_url = QIM_Urls::portal_url(); ?>
+				<p>
+					<?php esc_html_e( 'This quote has been approved.', 'quote-invoice-manager' ); ?>
+					<?php if ( $portal_url ) : ?>
+						<a href="<?php echo esc_url( $portal_url ); ?>"><?php esc_html_e( 'View your invoices', 'quote-invoice-manager' ); ?></a>
+						<?php esc_html_e( 'for the payment link.', 'quote-invoice-manager' ); ?>
+					<?php else : ?>
+						<?php esc_html_e( 'Check your invoices for the payment link.', 'quote-invoice-manager' ); ?>
+					<?php endif; ?>
+				</p>
 			<?php endif; ?>
 		</div>
 		<?php
