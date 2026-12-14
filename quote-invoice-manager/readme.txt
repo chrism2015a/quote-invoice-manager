@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,8 +27,11 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 
 == Changelog ==
 
+= 0.8.2 =
+* Fix (root cause of the "no payment methods on the order-pay page" issue): the order-pay payment URL built by the plugin was missing the pay_for_order=true argument. WooCommerce only renders the payment form (gateways + Pay button) when the order-pay request carries BOTH pay_for_order=true and the order key; without pay_for_order it shows the order-details receipt view instead, with no way to pay. The payment URL now includes pay_for_order=true, matching WooCommerce core's get_checkout_payment_url(). This restores the payment methods and Pay button on the order-pay page.
+
 = 0.8.1 =
-* Fix: the order-pay (checkout payment) page override is now applied reliably. The previous override hooked woocommerce_locate_template at priority 99, which the active theme could still outrun, so its incomplete checkout/form-pay.php (order details only, no payment methods) kept winning. The override now runs at the highest filter priority and is reinforced by a wc_get_template safety filter, guaranteeing the bundled complete payment form (methods + Pay button) is always used for order-pay.
+* Improvement: hardened the order-pay form-pay template override. It now runs at the highest filter priority and is reinforced by a wc_get_template safety filter, so the bundled complete payment form is always used for order-pay even if the active theme ships an incomplete checkout/form-pay.php. (Note: the missing pay_for_order argument — fixed in 0.8.2 — was the actual cause of the payment form not appearing.)
 
 = 0.8.0 =
 * Feature: quote and invoice numbers can now use a date + daily sequence format (e.g. QTE-20261213-001, INV-20261213-001). The sequence resets each day. Choose between "Date + daily sequence" (new default) and the legacy "Sequential" format per document type under Quotes → Settings.
