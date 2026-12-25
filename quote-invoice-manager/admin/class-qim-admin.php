@@ -42,6 +42,8 @@ class QIM_Admin {
 		add_action( 'admin_notices', array( $this, 'woocommerce_notice' ) );
 		add_action( 'admin_notices', array( $this, 'email_notice' ) );
 		add_action( 'admin_notices', array( $this, 'admin_transient_notice' ) );
+		add_action( 'admin_notices', array( $this, 'license_notice' ) );
+		add_action( 'admin_notices', array( $this, 'license_alert' ) );
 	}
 
 	/**
@@ -916,6 +918,7 @@ class QIM_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Quote & Invoice Settings', 'quote-invoice-manager' ); ?></h1>
+			<?php $this->render_license_panel(); ?>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'qim_settings_group' ); ?>
 				<table class="form-table">
@@ -1037,5 +1040,157 @@ class QIM_Admin {
 		echo '<div class="notice notice-warning"><p>';
 		echo esc_html__( 'Quote & Invoice Manager: install/activate WooCommerce to make invoices payable online. Quotes work without it.', 'quote-invoice-manager' );
 		echo '</p></div>';
+	}
+
+	/**
+	 * Show a transient license message left by the form handler.
+	 */
+	public function license_notice() {
+		$notice = get_transient( 'qim_license_notice' );
+		if ( ! $notice || ! is_array( $notice ) ) {
+			return;
+		}
+		delete_transient( 'qim_license_notice' );
+
+		$type = ( isset( $notice['type'] ) && 'error' === $notice['type'] ) ? 'error' : 'success';
+		$text = isset( $notice['text'] ) ? $notice['text'] : '';
+		if ( '' === $text ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',
+			esc_attr( $type ),
+			esc_html( $text )
+		);
+	}
+
+	/**
+	 * Warn on any admin screen while the plugin is not licensed.
+	 */
+	public function license_alert() {
+		if ( QIM_License::is_licensed() ) {
+			return;
+		}
+
+		$state = QIM_License::state();
+		$url   = admin_url( 'admin.php?page=qim-settings' );
+
+		printf(
+			'<div class="notice notice-error"><p><strong>%1$s</strong> %2$s <a href="%3$s">%4$s</a></p></div>',
+			esc_html( $state['title'] ),
+			esc_html( $state['message'] ),
+			esc_url( $url ),
+			esc_html__( 'Enter your license key', 'quote-invoice-manager' )
+		);
+	}
+
+	/**
+	 * The license panel at the top of the settings screen.
+	 *
+	 * Rendered whether or not the plugin is licensed, so an expired key can
+	 * always be replaced.
+	 */
+	public function render_license_panel() {
+		$state = QIM_License::state();
+		$key   = QIM_License::get_key();
+
+		// Never echo the whole key back: show enough to recognise it.
+		$masked = '';
+		if ( '' !== $key ) {
+			$masked = strlen( $key ) > 9
+				? substr( $key, 0, 4 ) . str_repeat( '*', max( 0, strlen( $key ) - 8 ) ) . substr( $key, -4 )
+				: str_repeat( '*', strlen( $key ) );
+		}
+		?>
+		<div class="card" style="max-width:720px;margin-top:16px;padding:16px 20px;">
+			<h2 style="margin-top:0;"><?php esc_html_e( 'License', 'quote-invoice-manager' ); ?></h2>
+
+			<?php if ( $state['licensed'] ) : ?>
+				<p>
+					<span style="color:#00a32a;font-weight:600;">&#10003; <?php esc_html_e( 'Licensed', 'quote-invoice-manager' ); ?></span>
+					<?php if ( '' !== $masked ) : ?>
+						&mdash; <code><?php echo esc_html( $masked ); ?></code>
+					<?php endif; ?>
+				</p>
+				<p class="description"><?php echo esc_html( $state['message'] ); ?></p>
+				<p>
+					<em><?php esc_html_e( 'The quote and invoice workflow is active for your customers.', 'quote-invoice-manager' ); ?></em>
+				</p>
+				<?php $last_checked = (int) QIM_License::last_checked_at(); ?>
+				<p class="description">
+					<?php if ( $last_checked > 0 ) : ?>
+						<?php
+						/* translators: 1: human time diff, 2: interval in days. */
+						echo esc_html( sprintf(
+							__( 'Last verified %s. Re-checked automatically every %s days.', 'quote-invoice-manager' ),
+							human_time_diff( $last_checked, time() ) . ' ago',
+							(string) (int) ( QIM_License::RECHECK_INTERVAL / DAY_IN_SECONDS )
+						) );
+						?>
+					<?php else : ?>
+						<?php esc_html_e( 'Not yet verified against the license store.', 'quote-invoice-manager' ); ?>
+					<?php endif; ?>
+				</p>
+				<form method="post" style="display:inline-block;margin-right:8px;">
+					<?php wp_nonce_field( 'qim_license' ); ?>
+					<input type="hidden" name="qim_license_action" value="recheck" />
+					<button type="submit" class="button">
+						<?php esc_html_e( 'Check license now', 'quote-invoice-manager' ); ?>
+					</button>
+				</form>
+			<?php else : ?>
+				<p style="color:#d63638;font-weight:600;">
+					&#9888; <?php echo esc_html( $state['message'] ); ?>
+				</p>
+				<p class="description">
+					<?php esc_html_e( 'Enter the license key from your Quote & Invoice Manager order. The key is checked against the store that sold it, and the customer-facing workflow stays off until that check passes.', 'quote-invoice-manager' ); ?>
+				</p>
+				<p>
+					<em><?php esc_html_e( 'The customer-facing quote and invoice workflow is currently off. You can still create and edit quotes here.', 'quote-invoice-manager' ); ?></em>
+				</p>
+			<?php endif; ?>
+
+			<form method="post" style="margin-top:12px;">
+				<?php wp_nonce_field( 'qim_license' ); ?>
+				<input type="hidden" name="qim_license_action" value="activate" />
+				<table class="form-table" role="presentation" style="margin:0;">
+					<tr>
+						<th scope="row">
+							<label for="qim-license-key"><?php esc_html_e( 'License key', 'quote-invoice-manager' ); ?></label>
+						</th>
+						<td>
+							<input type="text" id="qim-license-key" name="qim_license_key"
+								value="" class="regular-text" autocomplete="off" spellcheck="false"
+								placeholder="WLM-XXXX-XXXX-XXXX-XXXX" />
+							<p class="description">
+								<?php
+								/* translators: %s license store URL. */
+								echo esc_html( sprintf(
+									__( 'Format WLM-XXXX-XXXX-XXXX-XXXX. Keys are checked against %s.', 'quote-invoice-manager' ),
+									QIM_License::LICENSE_SERVER
+								) ); ?>
+							</p>
+						</td>
+					</tr>
+				</table>
+				<p>
+					<button type="submit" class="button button-primary">
+						<?php esc_html_e( 'Activate license', 'quote-invoice-manager' ); ?>
+					</button>
+				</p>
+			</form>
+
+			<?php if ( '' !== $key ) : ?>
+				<form method="post" onsubmit="return confirm('<?php echo esc_js( __( 'Remove the license key? The customer-facing workflow will stop until you enter a key again.', 'quote-invoice-manager' ) ); ?>');">
+					<?php wp_nonce_field( 'qim_license' ); ?>
+					<input type="hidden" name="qim_license_action" value="deactivate" />
+					<button type="submit" class="button button-link-delete">
+						<?php esc_html_e( 'Remove license key', 'quote-invoice-manager' ); ?>
+					</button>
+				</form>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 }

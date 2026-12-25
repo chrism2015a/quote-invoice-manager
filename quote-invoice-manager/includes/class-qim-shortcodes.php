@@ -117,6 +117,10 @@ class QIM_Shortcodes {
 	 * @return string HTML.
 	 */
 	public function render_quote_view( $atts ) {
+		if ( ! QIM_License::is_licensed() ) {
+			return '<div class="qim-portal-notice"><p>' . esc_html( QIM_License::visitor_message() ) . '</p></div>';
+		}
+
 		$atts    = shortcode_atts( array( 'id' => isset( $_GET['quote'] ) ? absint( $_GET['quote'] ) : 0 ), $atts, 'qim_quote' );
 		$quote_id = absint( $atts['id'] );
 		$quote    = get_post( $quote_id );
@@ -206,6 +210,10 @@ class QIM_Shortcodes {
 	 * @return string HTML.
 	 */
 	public function render_invoice_view( $atts ) {
+		if ( ! QIM_License::is_licensed() ) {
+			return '<div class="qim-portal-notice"><p>' . esc_html( QIM_License::visitor_message() ) . '</p></div>';
+		}
+
 		$atts       = shortcode_atts( array( 'id' => isset( $_GET['invoice'] ) ? absint( $_GET['invoice'] ) : 0 ), $atts, 'qim_invoice' );
 		$invoice_id = absint( $atts['id'] );
 		$invoice    = get_post( $invoice_id );

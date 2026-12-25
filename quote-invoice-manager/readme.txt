@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,26 @@ Quote & Invoice Manager gives you a SproutInvoice-style workflow inside WordPres
 2. Activate through the Plugins screen.
 3. Configure under Quotes → Settings.
 
+== Licensing ==
+
+Quote & Invoice Manager requires a license key. Keys are sold through the
+WooCommerce License Manager store at https://hotmess.group.
+
+After activating the plugin, go to Quotes → Settings and enter your license key
+in the License panel. The key is validated against the store; until it validates,
+the customer-facing side (the portal, quote/invoice views, and turning invoices
+into payable WooCommerce orders) stays off. The admin screens — creating and
+editing quotes and invoices — remain available so you can always enter or replace
+a key.
+
+The license is re-checked automatically once a day so a revocation is noticed
+even on a quiet site, and a short grace window keeps the site working through a
+temporary store outage.
+
 == Changelog ==
+
+= 0.10.0 =
+* Feature: the plugin now requires a license key, validated against the WooCommerce License Manager store at hotmess.group. Enter it under Quotes → Settings. Until it validates, the customer-facing side (portal, quote/invoice views, and turning invoices into payable WooCommerce orders) is gated off, while the admin screens stay reachable so a key can always be entered or replaced. Includes a masked key field, a daily automatic re-check (so a revocation is caught even on a quiet site), and a grace window so a temporary store outage does not take a working site offline. See the Licensing section.
 
 = 0.9.0 =
 * Feature: when a quote has been approved (and once invoiced), the quote page now shows a direct link to the invoices page (the client portal) so customers can find their invoice and payment link without hunting through emails.

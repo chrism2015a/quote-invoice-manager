@@ -575,6 +575,10 @@ class QIM_Portal {
 	 * @return string
 	 */
 	public function render_portal() {
+		if ( ! QIM_License::is_licensed() ) {
+			return '<div class="qim-portal-notice"><p>' . esc_html( QIM_License::visitor_message() ) . '</p></div>';
+		}
+
 		$view = isset( $_GET['qim_view'] ) ? sanitize_key( wp_unslash( $_GET['qim_view'] ) ) : 'portal';
 
 		// Remember which page hosts the portal for gating/redirects.

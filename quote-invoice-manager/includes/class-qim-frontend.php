@@ -110,11 +110,35 @@ class QIM_Frontend {
 			return;
 		}
 
+		if ( ! in_array( $queried->post_type, array( QIM_Quote::POST_TYPE, QIM_Invoice::POST_TYPE ), true ) ) {
+			return;
+		}
+
+		if ( ! QIM_License::is_licensed() ) {
+			$this->render_not_licensed();
+			return;
+		}
+
 		if ( QIM_Quote::POST_TYPE === $queried->post_type ) {
 			$this->render( 'quote', $queried );
 		} elseif ( QIM_Invoice::POST_TYPE === $queried->post_type ) {
 			$this->render( 'invoice', $queried );
 		}
+	}
+
+	/**
+	 * Render a "not licensed" notice for a customer-facing document request and
+	 * stop the page. Used when the site has no valid license.
+	 */
+	private function render_not_licensed() {
+		status_header( 200 );
+		nocache_headers();
+		get_header();
+		echo '<div class="qim-document-wrap" style="max-width:800px;margin:40px auto;padding:0 20px;">';
+		echo '<div class="qim-portal-notice"><p>' . esc_html( QIM_License::visitor_message() ) . '</p></div>';
+		echo '</div>';
+		get_footer();
+		exit;
 	}
 
 	/**
@@ -127,6 +151,11 @@ class QIM_Frontend {
 	public function render_routed_document( $doc ) {
 		// One-click approve/decline from the email must still work on these URLs.
 		$this->maybe_handle_token_action();
+
+		if ( ! QIM_License::is_licensed() ) {
+			$this->render_not_licensed();
+			return;
+		}
 
 		$type = QIM_Quote::POST_TYPE === $doc->post_type ? 'quote' : 'invoice';
 		$this->render( $type, $doc );

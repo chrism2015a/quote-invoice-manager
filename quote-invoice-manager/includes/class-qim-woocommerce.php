@@ -169,6 +169,10 @@ class QIM_WooCommerce {
 			return new WP_Error( 'qim_no_woo', __( 'WooCommerce is not active.', 'quote-invoice-manager' ) );
 		}
 
+		if ( ! QIM_License::is_licensed() ) {
+			return new WP_Error( 'qim_not_licensed', __( 'This site is not licensed, so invoices cannot be turned into payable orders.', 'quote-invoice-manager' ) );
+		}
+
 		$invoice = get_post( $invoice_id );
 		if ( ! $invoice || QIM_Invoice::POST_TYPE !== $invoice->post_type ) {
 			return new WP_Error( 'qim_invalid_invoice', __( 'Invalid invoice.', 'quote-invoice-manager' ) );

@@ -143,3 +143,16 @@
 }
 
 .qim-actions { margin-top: 1.5em; display: flex; gap: 10px; }
+/* Shown on the customer-facing side when the site is not licensed. */
+.qim-portal-notice {
+        margin: 2em auto;
+        max-width: 640px;
+        padding: 16px 20px;
+        background: #fcf9f9;
+        border: 1px solid #d63638;
+        border-left-width: 4px;
+        border-radius: 4px;
+        color: #d63638;
+}
+
+.qim-portal-notice p { margin: 0; }

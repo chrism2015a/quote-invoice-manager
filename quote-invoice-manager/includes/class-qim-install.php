@@ -51,6 +51,8 @@ class QIM_Install {
 
 	public static function deactivate() {
 		flush_rewrite_rules();
+		wp_clear_scheduled_hook( 'qim_license_recheck' );
+		delete_transient( 'qim_license_notice' );
 	}
 }
 
