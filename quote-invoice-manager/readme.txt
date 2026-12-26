@@ -4,7 +4,7 @@ Tags: quotes, invoices, woocommerce, billing, pdf
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.10.0
+Stable tag: 0.10.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,9 @@ even on a quiet site, and a short grace window keeps the site working through a
 temporary store outage.
 
 == Changelog ==
+
+= 0.10.1 =
+* Changed: plugin author is now "Mottershead IT Services" (with an author URI), matching the branding used elsewhere. The WordPress.org contributor slug is unchanged.
 
 = 0.10.0 =
 * Feature: the plugin now requires a license key, validated against the WooCommerce License Manager store at hotmess.group. Enter it under Quotes → Settings. Until it validates, the customer-facing side (portal, quote/invoice views, and turning invoices into payable WooCommerce orders) is gated off, while the admin screens stay reachable so a key can always be entered or replaced. Includes a masked key field, a daily automatic re-check (so a revocation is caught even on a quiet site), and a grace window so a temporary store outage does not take a working site offline. See the Licensing section.

@@ -3,10 +3,11 @@
  * Plugin Name:       Quote & Invoice Manager
  * Plugin URI:        https://github.com/chrism2015a/quote-invoice-manager
  * Description:       Create custom quotes, get them approved, and generate WooCommerce-payable invoices — a lightweight SproutInvoice-style workflow.
- * Version:           0.10.0
+ * Version:           0.10.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
- * Author:            chrism2015a
+ * Author:            Mottershead IT Services
+ * Author URI:        https://www.mottershead.co.uk
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       quote-invoice-manager
@@ -15,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'QIM_VERSION', '0.10.0' );
+define( 'QIM_VERSION', '0.10.1' );
 define( 'QIM_FILE', __FILE__ );
 define( 'QIM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'QIM_URL', plugin_dir_url( __FILE__ ) );
